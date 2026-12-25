@@ -141,6 +141,8 @@ mdm-console/
 
 ### 4.5 代码约定
 
+> 详细规范（分层职责、命名、Pydantic/异常/安全原语红线、DB 与迁移、测试命名 AC 编号、前端组件与加密红线、Git 提交、评审清单、维护清单）见 **`docs/development-standards.md`**，前后端实现与评审以此为准。
+
 - 后端：类型注解齐全；业务规则放 `services/`，路由薄；不在路由里写 SQL；业务错误统一抛业务异常（带 code / message / http_status）。
 - 前端：`<script setup lang="ts">`；所有请求集中在 `src/api/`；统一 axios 拦截器处理 token 注入与 401/403；页面在 `views/`，布局在 `layouts/`。
 - 标识符英文；文档与提交信息可用中文。
@@ -162,6 +164,7 @@ mdm-console/
 - 前端：`npm run type-check`、`npm run build` 通过；关键页面实际打开检查通过。
 - AC 覆盖矩阵 100% 有对应测试；未覆盖项必须写明原因。
 - 不引入 plan 未声明的重型依赖。
+- 开发与评审遵循 `docs/development-standards.md`（其中提交前检查清单与评审要点为门禁的一部分）。
 
 ## 7. Feature 路线图（按序，每个先沟通需求再写 spec）
 
