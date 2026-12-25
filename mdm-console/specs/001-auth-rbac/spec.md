@@ -187,7 +187,7 @@
 
 ### US-07 密码加密保护（存储 + 传输）
 
-- **AC-43** `GET /api/auth/public-key` 为公开端点（不带 token 可访问、不被权限体系拦截）：返回 200 `data = { keyId, algorithm: "RSA-OAEP-256", publicKey }`；`publicKey` 为 PEM 格式 SPKI 公钥（`-----BEGIN PUBLIC KEY-----` 开头）；`keyId` 为 16 位十六进制字符串；私钥不出现在任何响应/日志/接口中。
+- **AC-43** `GET /api/auth/public-key` 为公开端点（不带 token 可访问、不被权限体系拦截）：返回 200 `data = { keyId, algorithm: "RSA-OAEP-256", publicKey }`；`publicKey` 为 PEM 文本格式的 SPKI 公钥（标准 `PUBLIC KEY` PEM 块：首尾各一行标记行 + 中间 Base64 编码的 SPKI DER）；`keyId` 为 16 位十六进制字符串；私钥不出现在任何响应/日志/接口中。
 - **AC-44** Given 前端用该公钥生成 `purpose=LOGIN` 的加密信封（明文 JSON `{purpose, password, ts, nonce}` → RSA-OAEP(SHA-256) → Base64）作为 `credential` 提交，When 解密成功且密码正确，Then 登录流程与 AC-01 / AC-09 一致（正常进入 `TOTP_REQUIRED` / `TOTP_SETUP`）。
 - **AC-45** Given 加密凭证无效（`credential` 非合法 Base64 / 长度不符 / RSA 解密失败 / 解密后非合法 JSON / 缺 `password` 或 `ts` 或 `nonce` 或 `purpose`），When 调用任一密码提交接口，Then 统一返回 400 `code=1007`「加密凭证无效或已过期」；**不增加 `failed_login_count`、不触发锁定**；登录接口写审计 `AUTH_LOGIN_FAILED`（detail 含 `reason=INVALID_CREDENTIAL`，不含任何凭证内容）。不同失败原因返回完全一致的状态码/code/message。
 - **AC-46** Given 信封内 `ts`（毫秒时间戳）与服务端当前时间相差超过 ±120 秒，When 调用任一密码提交接口，Then 400 `code=1007`（同 AC-45 失败处理）。
@@ -360,7 +360,7 @@
 // 200
 { "code": 0, "message": "success",
   "data": { "keyId": "9f3a1c0b7d2e4a56", "algorithm": "RSA-OAEP-256",
-            "publicKey": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A...\n-----END PUBLIC KEY-----\n" } }
+            "publicKey": "<PEM 文本：PUBLIC KEY 块（首尾标记行 + Base64 的 SPKI DER）>" } }
 ```
 
 **POST /api/auth/login**
