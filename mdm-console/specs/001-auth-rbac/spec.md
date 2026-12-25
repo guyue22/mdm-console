@@ -118,7 +118,7 @@
 | 2026-12-25 | 账号密码加密（3）传输方案 | **RSA-2048 OAEP(SHA-256) 加密信封 + 时间戳 / nonce 防重放**；前端用浏览器 Web Crypto 实现，不引三方加密库 |
 | 2026-12-25 | 账号密码加密（4）覆盖范围 | **所有密码提交接口**：`POST /api/auth/login`、`POST /api/admins`、`POST /api/admins/{id}/reset-password`、`PUT /api/auth/me/password`；服务端拒绝明文 `password` 字段 |
 
-其余未单独问到的细则见 §14「开放问题」，已给默认值。
+其余未单独问到的细则见 §14「开放问题」，已给默认值。甲方没写但一定会遇到的问题（A~G 盲区）统一登记在 `specs/backlog.md` 待办台账，本 feature 已覆盖项见该表（D1 权限粒度、D6 后台自身安全、B16/B17 部分）。
 
 ## 5. 用户故事与验收标准
 
