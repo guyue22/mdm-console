@@ -1,0 +1,134 @@
+"""接口权限目录（15 项，2 个模块）：权限键 = `METHOD 路径模板`（见 spec §3.2）。
+
+- 受保护端点必须登记在此；路由注册时从常量取键，禁止散落字符串。
+- 公开端点（/api/health、/api/auth/public-key、/api/auth/login、/api/auth/mfa/verify）
+  与「登录即可」基础端点（/api/auth/me、/api/auth/me/password）不进入本目录。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+MODULE_ROLE = "角色与权限"
+MODULE_ADMIN = "管理员管理"
+
+# ---- 权限键常量（角色与权限 5 项） ----
+P_GET_PERMISSIONS = "GET /api/permissions"
+P_GET_ROLES = "GET /api/roles"
+P_POST_ROLES = "POST /api/roles"
+P_PUT_ROLE = "PUT /api/roles/{id}"
+P_DELETE_ROLE = "DELETE /api/roles/{id}"
+
+# ---- 权限键常量（管理员管理 10 项） ----
+P_GET_ADMINS = "GET /api/admins"
+P_POST_ADMINS = "POST /api/admins"
+P_PUT_ADMIN = "PUT /api/admins/{id}"
+P_PUT_ADMIN_ROLE = "PUT /api/admins/{id}/role"
+P_POST_ADMIN_ENABLE = "POST /api/admins/{id}/enable"
+P_POST_ADMIN_DISABLE = "POST /api/admins/{id}/disable"
+P_DELETE_ADMIN = "DELETE /api/admins/{id}"
+P_POST_ADMIN_RESET_PASSWORD = "POST /api/admins/{id}/reset-password"
+P_POST_ADMIN_UNLOCK = "POST /api/admins/{id}/unlock"
+P_POST_ADMIN_RESET_TOTP = "POST /api/admins/{id}/reset-totp"
+
+
+@dataclass(frozen=True)
+class InterfaceDef:
+    key: str
+    method: str
+    path: str
+    description: str
+    module: str
+    sort: int
+
+
+PERMISSION_CATALOG: tuple[InterfaceDef, ...] = (
+    InterfaceDef(
+        P_GET_PERMISSIONS, "GET", "/api/permissions", "查看接口权限清单", MODULE_ROLE, 101
+    ),
+    InterfaceDef(P_GET_ROLES, "GET", "/api/roles", "查看角色列表", MODULE_ROLE, 102),
+    InterfaceDef(P_POST_ROLES, "POST", "/api/roles", "新增角色", MODULE_ROLE, 103),
+    InterfaceDef(
+        P_PUT_ROLE, "PUT", "/api/roles/{id}", "修改角色（名称/描述/接口权限）", MODULE_ROLE, 104
+    ),
+    InterfaceDef(P_DELETE_ROLE, "DELETE", "/api/roles/{id}", "删除角色", MODULE_ROLE, 105),
+    InterfaceDef(P_GET_ADMINS, "GET", "/api/admins", "查看管理员列表", MODULE_ADMIN, 201),
+    InterfaceDef(P_POST_ADMINS, "POST", "/api/admins", "新增管理员", MODULE_ADMIN, 202),
+    InterfaceDef(P_PUT_ADMIN, "PUT", "/api/admins/{id}", "修改管理员（显示名）", MODULE_ADMIN, 203),
+    InterfaceDef(
+        P_PUT_ADMIN_ROLE, "PUT", "/api/admins/{id}/role", "改绑管理员角色", MODULE_ADMIN, 204
+    ),
+    InterfaceDef(
+        P_POST_ADMIN_ENABLE, "POST", "/api/admins/{id}/enable", "启用管理员", MODULE_ADMIN, 205
+    ),
+    InterfaceDef(
+        P_POST_ADMIN_DISABLE, "POST", "/api/admins/{id}/disable", "禁用管理员", MODULE_ADMIN, 206
+    ),
+    InterfaceDef(
+        P_DELETE_ADMIN, "DELETE", "/api/admins/{id}", "删除管理员", MODULE_ADMIN, 207
+    ),
+    InterfaceDef(
+        P_POST_ADMIN_RESET_PASSWORD,
+        "POST",
+        "/api/admins/{id}/reset-password",
+        "重置管理员密码",
+        MODULE_ADMIN,
+        208,
+    ),
+    InterfaceDef(
+        P_POST_ADMIN_UNLOCK, "POST", "/api/admins/{id}/unlock", "解锁管理员", MODULE_ADMIN, 209
+    ),
+    InterfaceDef(
+        P_POST_ADMIN_RESET_TOTP,
+        "POST",
+        "/api/admins/{id}/reset-totp",
+        "重置管理员 TOTP 绑定",
+        MODULE_ADMIN,
+        210,
+    ),
+)
+
+_CATALOG_BY_KEY: dict[str, InterfaceDef] = {item.key: item for item in PERMISSION_CATALOG}
+
+
+def all_keys() -> tuple[str, ...]:
+    """全部权限键（按目录顺序）。"""
+    return tuple(item.key for item in PERMISSION_CATALOG)
+
+
+def ordered_keys(keys: set[str] | list[str]) -> list[str]:
+    """把权限键按目录顺序排序（用于响应输出，保证顺序稳定）。"""
+    key_set = set(keys)
+    return [item.key for item in PERMISSION_CATALOG if item.key in key_set]
+
+
+def is_known_key(key: str) -> bool:
+    return key in _CATALOG_BY_KEY
+
+
+def grouped() -> list[dict[str, Any]]:
+    """按模块分组：`[{module, interfaces: [{key, method, path, description}]}]`。"""
+    modules: list[tuple[str, list[InterfaceDef]]] = []
+    for item in PERMISSION_CATALOG:
+        for module_name, bucket in modules:
+            if module_name == item.module:
+                bucket.append(item)
+                break
+        else:
+            modules.append((item.module, [item]))
+    return [
+        {
+            "module": module_name,
+            "interfaces": [
+                {
+                    "key": entry.key,
+                    "method": entry.method,
+                    "path": entry.path,
+                    "description": entry.description,
+                }
+                for entry in bucket
+            ],
+        }
+        for module_name, bucket in modules
+    ]

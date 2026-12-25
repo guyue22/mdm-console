@@ -1,0 +1,6 @@
+# 前端本地文件（根 .gitignore 由主理人统一维护，这里只兜底前端产物）
+node_modules/
+dist/
+.vite/
+*.local
+*.tsbuildinfo

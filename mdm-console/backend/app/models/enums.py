@@ -1,0 +1,54 @@
+"""模型层枚举与审计动作常量（禁止在别处写这些字面量）。"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class AdminStatus(StrEnum):
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
+class ActorType(StrEnum):
+    ADMIN = "ADMIN"
+    ANONYMOUS = "ANONYMOUS"
+    SYSTEM = "SYSTEM"
+
+
+class AuditResult(StrEnum):
+    SUCCESS = "SUCCESS"
+    FAIL = "FAIL"
+
+
+class AuditAction(StrEnum):
+    """审计 action（大写加下划线，见 spec §10）。"""
+
+    AUTH_LOGIN_FAILED = "AUTH_LOGIN_FAILED"
+    AUTH_LOGIN_LOCKED = "AUTH_LOGIN_LOCKED"
+    AUTH_TOTP_FAILED = "AUTH_TOTP_FAILED"
+    AUTH_TOTP_ENROLLED = "AUTH_TOTP_ENROLLED"
+    AUTH_LOGIN_SUCCESS = "AUTH_LOGIN_SUCCESS"
+    AUTH_PASSWORD_CHANGE = "AUTH_PASSWORD_CHANGE"
+    ADMIN_CREATE = "ADMIN_CREATE"
+    ADMIN_UPDATE = "ADMIN_UPDATE"
+    ADMIN_ROLE_CHANGE = "ADMIN_ROLE_CHANGE"
+    ADMIN_ENABLE = "ADMIN_ENABLE"
+    ADMIN_DISABLE = "ADMIN_DISABLE"
+    ADMIN_DELETE = "ADMIN_DELETE"
+    ADMIN_RESET_PASSWORD = "ADMIN_RESET_PASSWORD"
+    ADMIN_UNLOCK = "ADMIN_UNLOCK"
+    ADMIN_RESET_TOTP = "ADMIN_RESET_TOTP"
+    ROLE_CREATE = "ROLE_CREATE"
+    ROLE_UPDATE = "ROLE_UPDATE"
+    ROLE_DELETE = "ROLE_DELETE"
+    ACCESS_DENIED = "ACCESS_DENIED"
+
+
+class AuditTargetType(StrEnum):
+    """审计 target_type 取值。"""
+
+    ADMIN = "ADMIN"
+    ROLE = "ROLE"
+    PERMISSION = "PERMISSION"
+    SESSION = "SESSION"

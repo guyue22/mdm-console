@@ -1,0 +1,105 @@
+/**
+ * 路由表 + 全局守卫（见 001 spec §9.2、dev standards §4.4）。
+ * 守卫顺序：未登录 → /login?redirect=；有 token 未加载 user → fetchMe()；已登录访问 /login → /；meta.permission 不满足 → 提示并回 /overview。
+ */
+import { ElMessage } from "element-plus"
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
+
+import AppLayout from "@/layouts/AppLayout.vue"
+import { useAuthStore } from "@/stores/auth"
+
+declare module "vue-router" {
+  interface RouteMeta {
+    /** 无需登录即可访问（登录页） */
+    public?: boolean
+    /** 访问该路由所需的接口权限键（形如 "GET /api/admins"） */
+    permission?: string
+    title?: string
+  }
+}
+
+const LOGIN_PATH = "/login"
+const HOME_PATH = "/overview"
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: LOGIN_PATH,
+    name: "login",
+    component: () => import("@/views/LoginView.vue"),
+    meta: { public: true, title: "登录" },
+  },
+  {
+    path: "/",
+    component: AppLayout,
+    children: [
+      { path: "", name: "root", redirect: HOME_PATH },
+      {
+        path: "overview",
+        name: "overview",
+        component: () => import("@/views/OverviewView.vue"),
+        meta: { title: "总览" },
+      },
+      {
+        path: "admins",
+        name: "admins",
+        component: () => import("@/views/AdminsView.vue"),
+        meta: { title: "账号管理", permission: "GET /api/admins" },
+      },
+      {
+        path: "roles",
+        name: "roles",
+        component: () => import("@/views/RolesView.vue"),
+        meta: { title: "角色管理", permission: "GET /api/roles" },
+      },
+    ],
+  },
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    redirect: "/",
+  },
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  const isPublic = to.meta.public === true
+
+  if (!auth.token) {
+    if (isPublic) {
+      return true
+    }
+    return { path: LOGIN_PATH, query: { redirect: to.fullPath } }
+  }
+
+  // 有 token 但还没加载用户信息：先拉一次（失败视为登录态失效）
+  if (!auth.loaded) {
+    try {
+      await auth.fetchMe()
+    } catch {
+      auth.logout()
+      if (isPublic) {
+        return true
+      }
+      return { path: LOGIN_PATH, query: { redirect: to.fullPath } }
+    }
+  }
+
+  if (to.path === LOGIN_PATH) {
+    return { path: "/" }
+  }
+
+  const required = to.meta.permission
+  if (required && !auth.hasPerm(required)) {
+    ElMessage.warning("无权限")
+    return { path: HOME_PATH }
+  }
+
+  return true
+})
+
+export default router

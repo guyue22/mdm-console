@@ -52,3 +52,8 @@ cache/
 .ruff_cache/
 .mypy_cache/
 htmlcov/
+
+# ---- backend Python 工程（若上面已有同名条目，此处为显式声明）----
+.venv/
+__pycache__/
+*.egg-info/
