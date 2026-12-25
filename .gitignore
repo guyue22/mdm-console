@@ -43,3 +43,12 @@ coverage/
 # ---- 其他 ----
 *.tmp
 cache/
+
+# ---- 数据库与工具缓存（本项目用）----
+*.db
+*.sqlite
+*.sqlite3
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
