@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | Feature ID | 001-auth-rbac |
-| 状态 | **Draft（v3，待用户确认后置 Approved）** |
+| 状态 | **Approved（v3 冻结，2026-12-25；后续变更须版本 +1 并说明原因）** |
 | 日期 | 2026-12-25 |
 | 版本 | v3：在 v2 基础上增加**账号密码加密处理**（存储 Argon2id、TOTP 密钥 AES-256-GCM、传输 RSA-2048 OAEP + 时间戳/nonce 防重放，覆盖全部密码提交接口）；v2：动态角色 · 按接口授权（v1 固定三级角色已作废） |
 | 依赖 | `specs/000-constitution.md` |
@@ -601,9 +601,9 @@
 4. 数据库核对：`admin_user.password_hash` 为 `$argon2id$v=19$...`；`admin_user.totp_secret` 为 `v1:` 开头的密文；DB 文件全文搜索不到 `Admin@12345` 与 TOTP 明文 Base32。
 5. 启动链路：空数据库 → 启动自动迁移 + 种子（内置两角色 + admin 账号）→ `admin/Admin@12345` 首次登录（加密提交）→ 扫码绑定 → 进入账号管理 / 角色管理 → 新建角色并勾选接口 → 新建账号（默认角色，加密提交）→ 给该角色绑定某权限 → 用该账号登录验证权限生效 → 全部审计落库。
 6. 产出 `docs/verification/001-auth-rbac.md`：测试命令、通过数、AC 覆盖表、未覆盖项及原因、手工验证记录、DevTools 抓包截图说明。
-7. 以上通过后本 spec 状态改 `Approved`（冻结），再进入 `plan.md` → `tasks.md`。
+7. 验收通过后本 spec 保持 Approved v3，按 `plan.md` → `tasks.md` 实施并产出验证记录。
 
-> 本文件当前为 Draft v3；**你确认 §14 的默认值或提出修改后**，我置为 Approved 并开始 `plan.md`。
+> 本文件为 **Approved v3（2026-12-25 冻结）**；§14 的 O-1~O-16 默认值经用户确认生效。下一步：`plan.md` → `tasks.md` → 实现 → `docs/verification/001-auth-rbac.md`。
 
 ## 14. 开放问题（未单独沟通过的细则，给出默认值）
 
