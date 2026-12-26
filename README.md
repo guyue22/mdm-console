@@ -2,10 +2,10 @@
 
 > 面向外包投递的 **MDM（Mobile Device Management）管理后台**可运行 Demo：Python FastAPI 后端 + Vue 3 管理台，本地单机即可跑通「登录 → 双因素绑定 → 动态角色授权 → 账号管理 → 审计落库 → 注册令牌 → 设备入网 → 设备分组」全链路。
 
-**阶段**：`Phase 1 · 001 认证与角色权限 + 012 导航分组与模块化 + 002 设备注册与分组 已完成` ｜ **后端**：`pytest 122 passed` · `ruff 0 error` · 001/002 AC 全覆盖 · 独立 E2E 100/100 断言 ｜ **前端**：`type-check` / `build` 通过 · 012 浏览器独立验收 24/24 · 002 浏览器独立验收 129/129（含 P1 修复后复验）
+**阶段**：`Phase 1 · 001 认证与角色权限 + 012 导航分组与模块化 + 002 设备注册与分组 + 003 设备心跳与在线状态 已完成` ｜ **后端**：`pytest 159 passed` · `ruff 0 error` · 001/002/003 AC 全覆盖 · 独立 E2E 100/100 断言 ｜ **前端**：`type-check` / `build` 通过 · 012 浏览器独立验收 24/24 · 002 浏览器独立验收 129/129（含 P1 修复后复验）· 003 浏览器独立验收 70/70（后端 159 passed）
 **技术栈**：`Python 3.13` ｜ `FastAPI` ｜ `SQLAlchemy 2.0` ｜ `SQLite / PostgreSQL` ｜ `Vue 3` ｜ `TypeScript strict` ｜ `Vite` ｜ `Element Plus`
 
-**一览**：[项目定位](#这个项目是什么) · [亮点](#亮点专业度) · [快速开始](#快速开始) · [演示导览](#演示导览3-分钟) · [已实现](#已实现001-认证与角色权限--002-设备注册与分组) · [后续规划](#未实现--后续规划) · [文档导航](#文档导航)
+**一览**：[项目定位](#这个项目是什么) · [亮点](#亮点专业度) · [快速开始](#快速开始) · [演示导览](#演示导览3-分钟) · [已实现](#已实现001-认证与角色权限--002-设备注册与分组--003-设备心跳与在线状态) · [后续规划](#未实现--后续规划) · [文档导航](#文档导航)
 
 ---
 
@@ -13,7 +13,7 @@
 
 - **是什么**：一套 Android 设备管理平台（MDM）的**管理后台**演示实现 —— 管理员侧负责账号/角色/权限、设备与分组、策略下发与对账、补丁合规；已完成的 001 做「谁能登录、能做什么、做过什么留痕」这层地基，002 做「设备如何安全入网、如何分组管理」。
 - **为什么做**：对应「长期开发和维护 Android 设备管理平台」类外包项目的技术评估场景 —— 用可跑、可测、可评审的代码 + SDD 文档，展示工程能力与交付方式，而不是只有 PPT。
-- **当前进度**：`001 认证与角色权限`、`012 导航分组与模块化`、`002 设备注册与分组` 已完成并验证（后端 + 前端 + 测试 + 文档）；`003~011` 为规划中的后续 feature（见 [路线图](#未实现--后续规划)）。
+- **当前进度**：`001 认证与角色权限`、`012 导航分组与模块化`、`002 设备注册与分组`、`003 设备心跳与在线状态` 已完成并验证（后端 + 前端 + 测试 + 文档）；`004~011` 为规划中的后续 feature（见 [路线图](#未实现--后续规划)）。
 
 | 层 | 选型 | 备注 |
 |---|---|---|
@@ -21,7 +21,7 @@
 | 前端 | Vue 3（`<script setup>`）· TypeScript `strict` · Vite 6 · Element Plus · Pinia · Vue Router 4 · Axios | 端口 5173，`/api` 代理到 `127.0.0.1:8000` |
 | 安全原语 | PyJWT（HS256）· argon2-cffi（Argon2id）· cryptography（RSA-OAEP / AES-256-GCM）· pyotp | 前端用浏览器原生 Web Crypto，不引入第三方加密库 |
 | 数据库 | SQLite 单文件 `backend/mdm.db`（默认）· PostgreSQL（仅改连接串） | 时间统一 UTC；不依赖数据库方言函数 |
-| 测试 | pytest（122 项：001 共 76 项 + 002 共 46 项）· 独立 E2E 脚本（100 项断言，001 黑盒）· 浏览器独立验收（012 24 项、002 129 项）· ruff（lint）· vue-tsc（类型检查） | 每条 AC 对应自动化用例 |
+| 测试 | pytest（159 项：001 共 76 项 + 002 共 46 项 + 003 共 37 项）· 独立 E2E 脚本（100 项断言，001 黑盒）· 浏览器独立验收（012 24 项、002 129 项、003 70 项）· ruff（lint）· vue-tsc（类型检查） | 每条 AC 对应自动化用例 |
 
 ---
 
@@ -35,7 +35,7 @@
 5. **密码传输全程密文**：浏览器 RSA-2048 OAEP(SHA-256) 信封加密 JSON `{purpose, password, ts, nonce}`；服务端校验 `purpose` 逐接口匹配、`ts` ±120 秒、`nonce` 一次性（TTL 10 分钟）；失败统一 400/`1007` 且**不计登录失败次数**。
 6. **拒绝明文密码字段**：提交密码的 4 个接口请求模型 `extra="forbid"`，出现 `password` 等明文字段直接 422/`1001`；抓包可见登录/新增/重置/改密请求体只有 `credential` / `passwordCipher` / `newPasswordCipher` / `currentPasswordCipher`。
 7. **统一契约 + 审计埋点**：错误码 `0 / 1001~1007 / 5000` 可机读；核心写操作与安全事件（登录成败、越权拒绝、角色/账号变更）写 `audit_log`，**独立会话**写入不随业务回滚丢失，`detail` 不落敏感信息。
-8. **质量可验证**：后端 122 项 pytest 覆盖 001 的 AC-01~AC-54 与 002 的 AC-01~AC-54（含伪造、过期、重放、purpose 错配、明文字段拒绝、设备令牌吊销、分组非空不可删等负向用例）；另有一份不依赖测试内部 helper 的独立 E2E 脚本（`scripts/e2e_001_smoke.py`，自建 RSA 信封与 TOTP、自起真实服务与临时库，100 项断言全过，含存储密文核对与审计 19 个 action 触发）；前端 type-check / build 通过，真实浏览器完成 001 的 8 项联调、012 的 24 项与 002 的 129 项独立验收。
+8. **质量可验证**：后端 159 项 pytest 覆盖 001 的 AC-01~AC-54、002 的 AC-01~AC-54 与 003 的 AC-01~AC-46（含伪造、过期、重放、purpose 错配、明文字段拒绝、设备令牌吊销、分组非空不可删、TTL 边界闭区间、冻结时钟翻转、审计 detail 500 字符退化等正负向用例）；另有一份不依赖测试内部 helper 的独立 E2E 脚本（`scripts/e2e_001_smoke.py`，自建 RSA 信封与 TOTP、自起真实服务与临时库，100 项断言全过，含存储密文核对与审计 19 个 action 触发）；前端 type-check / build 通过，真实浏览器完成 001 的 8 项联调、012 的 24 项、002 的 129 项与 003 的 70 项独立验收。
 
 ---
 
@@ -113,7 +113,7 @@ cd mdm-console/backend && pytest && ruff check .
 cd mdm-console/frontend && npm run type-check && npm run build
 ```
 
-当前结果：`pytest` 122 passed（001 76 项 + 002 46 项，AC 全绿）、`ruff check` 0 错、`type-check` 0 错、`build` 成功、独立 E2E 100/100 PASS、012 浏览器验收 24/24 PASS、002 浏览器独立验收 129/129 PASS（含 P1 修复后复验）。
+当前结果：`pytest` 159 passed（001 76 项 + 002 46 项 + 003 37 项，AC 全绿）、`ruff check` 0 错、`type-check` 0 错、`build` 成功、独立 E2E 100/100 PASS、012 浏览器验收 24/24 PASS、002 浏览器独立验收 129/129 PASS（含 P1 修复后复验）、003 浏览器独立验收 70/70 PASS。
 验证记录：[`mdm-console/docs/verification/001-auth-rbac.md`](./mdm-console/docs/verification/001-auth-rbac.md)（001 测试命令与通过数、AC 覆盖表、独立 E2E 100 项断言、存储核对、页面实测记录）、[`mdm-console/docs/verification/002-device-groups.md`](./mdm-console/docs/verification/002-device-groups.md)（002 门禁、AC 覆盖表、129 项浏览器与设备端实测、存储/审计核对、P1 缺陷修复与复验）。
 
 ---
@@ -128,10 +128,11 @@ cd mdm-console/frontend && npm run type-check && npm run build
 6. **验证收回**：用 admin 取消该角色的 `GET /api/admins` → 新账号刷新页面，「系统管理」分组自动隐藏。
 7. **验证吊销**：任一账号进入「个人中心 → 账号安全」（`/profile/security`）修改密码，成功后强制回到登录页，旧 access token 立即失效（`auth_version` 递增）；账号管理里可重置密码 / 解锁 / 重置 TOTP / 禁用 / 删除。
 8. **设备入网与分组（002）**：进入「设备管理 → 注册令牌」（`/enrollment-tokens`）新建令牌（可预绑分组）→ 明文仅展示一次 → 点「模拟注册」生成模拟设备并一次性展示设备令牌；「设备列表」（`/devices`）可见该设备及其归属/资产字段，「分组管理」（`/device-groups`）可增删成员；禁用设备后其设备令牌即时失效（`/api/device/v1/me` 返回 401/`1002`）。
+9. **心跳与在线状态（003）**：回到「设备列表」（`/devices`），新注册设备「在线状态」为「离线」→ 点行内「模拟心跳」（或设备端 `POST /api/device/v1/heartbeat`）→ 该行变「在线」并更新「最后心跳」；用「在线状态」下拉筛「离线」该行消失、筛「在线」可见；列表每 15 秒静默刷新，超过 90 秒（`HEARTBEAT_ONLINE_TTL_SECONDS`）无心跳自动回「离线」；心跳携带的 Android 版本 / ROM / 安全补丁级别发生变化时会更新设备信息并写一条 `DEVICE_METADATA_CHANGED` 审计（连续心跳本身不写审计）。
 
 ---
 
-## 已实现（001 认证与角色权限 · 002 设备注册与分组）
+## 已实现（001 认证与角色权限 · 002 设备注册与分组 · 003 设备心跳与在线状态）
 
 | 能力 | 已实现内容 | 对应 |
 |---|---|---|
@@ -145,8 +146,10 @@ cd mdm-console/frontend && npm run type-check && npm run build
 | 前端 | 登录/绑定 TOTP 页、工作台总览、账号管理（`/system/admins`）、角色管理（`/system/roles`）、个人中心账号安全（`/profile/security`）与改密对话框；配置驱动的一级菜单分组按权限显隐 + 路由守卫；401 清态回登录；`1007` 自动重取公钥重试 | AC-55~AC-64、012 AC-01~AC-08 |
 | 设备注册与分组 | 注册令牌（一次性/限时/可吊销/预绑分组，仅存 SHA-256）、设备注册与设备令牌鉴权（`/api/device/v1/*`）、设备主数据与归属/资产字段、状态机与即时吊销、多对多分组与成员管理、模拟注册入口；10 个新权限键（全量 25）+ 13 个新审计 action（全量 32） | 002 AC-01~AC-54 |
 | 设备管理前端 | 一级菜单新增「设备管理」分组：注册令牌（`/enrollment-tokens`，创建一次性明文展示 / 吊销 / 模拟注册）、设备列表（`/devices`，编辑 / 启停 / 删除）、分组管理（`/device-groups`，CRUD + 成员管理弹窗）；路由守卫按 `meta.permission` 拦截 | 002 AC-43~AC-50 |
+| 设备心跳与在线状态 | 设备端 `POST /api/device/v1/heartbeat`（设备令牌鉴权，返回 `serverTime / nextHeartbeatSeconds / lastSeenAt / metadataChanged`）；在线状态读取时按 `lastSeenAt` + TTL（默认 90 秒，纯派生不落库、无后台任务）；心跳携带 Android 版本 / API level / ROM / SPL 变化即更新设备并写 1 条 `DEVICE_METADATA_CHANGED` 审计（连续心跳不写审计、detail ≤500 字符合法 JSON）；管理端 `GET /api/devices` 新增 `online` 字段与 `online=true/false` 筛选；`POST /api/devices/{id}/simulate-heartbeat` 模拟心跳（复用 `PUT /api/devices`，**不新增权限键，仍 25**；审计 action 32→33；无新迁移） | 003 AC-01~AC-46 |
+| 设备在线可视化 | 设备列表新增「在线状态」列（在线/离线 tag）与「最后心跳」列、在线状态筛选（全部/在线/离线）、行内「模拟心跳」按钮（需 `PUT /api/devices` 权限）、每 15 秒静默轮询刷新（保留筛选与页码、离开页面即停） | 003 AC-36~AC-42 |
 
-接口契约见 [`specs/001-auth-rbac/spec.md`](./mdm-console/specs/001-auth-rbac/spec.md) §8（公开 4 个端点 + 基础 2 个 + 受保护 15 个权限键，002 后增至 25 个）与 [`specs/002-device-groups/spec.md`](./mdm-console/specs/002-device-groups/spec.md) §3（设备端 2 个 + 管理端 16 个）。
+接口契约见 [`specs/001-auth-rbac/spec.md`](./mdm-console/specs/001-auth-rbac/spec.md) §8（公开 4 个端点 + 基础 2 个 + 受保护 15 个权限键，002 后增至 25 个）、[`specs/002-device-groups/spec.md`](./mdm-console/specs/002-device-groups/spec.md) §3（设备端 2 个 + 管理端 16 个）与 [`specs/003-device-heartbeat/spec.md`](./mdm-console/specs/003-device-heartbeat/spec.md) §3（设备端心跳 1 个 + 管理端模拟心跳 1 个；`GET /api/devices` 增 `online`）。
 
 ---
 
@@ -156,7 +159,6 @@ cd mdm-console/frontend && npm run type-check && npm run build
 
 | # | Feature | 范围摘要 |
 |---|---|---|
-| 003 | 设备心跳与在线状态 | 心跳、`lastSeenAt`、在线派生、版本/ROM/SPL 上报 |
 | 004 | 策略管理与冲突检测 | 策略模板 CRUD、字段校验、分配、冲突提示 |
 | 005 | 策略下发与回执对账 | 指令生成/拉取/回执、双层状态（下发成功 ≠ 生效）、drift、生效策略 |
 | 006 | 设备模拟器 | 模拟注册 / 心跳 / 拉指令 / 回执（联调期不依赖真机） |
@@ -168,6 +170,7 @@ cd mdm-console/frontend && npm run type-check && npm run build
 
 ### 已知限制（诚实声明，均为演示形态的自觉取舍）
 
+- **在线状态为读取时派生**：`online` 由 `lastSeenAt` 与 TTL（默认 90 秒，`HEARTBEAT_ONLINE_TTL_SECONDS`）在每次读取时计算，不落 `online` 列、无后台任务与离线事件告警；心跳只更新单列 `last_seen_at` 且不逐条写审计（高并发写放大治理见 backlog H9，属后续迭代）。
 - **单实例演示形态**：防重放 `nonce` 与一次性 `mfaToken` 存于进程内存；数据库为 SQLite 单文件；审计每次独立会话。多实例/多 worker 部署前必须改 Redis + PostgreSQL，并固定 `RSA_PRIVATE_KEY_PEM` / `TOTP_ENC_KEY`（否则各实例密钥不同会频繁 `1007` / 绑定失效）。
 - **未配置 `RSA_PRIVATE_KEY_PEM` 时**：启动生成临时密钥对（仅内存），重启即轮换 —— 已打开的旧页面提交时会收到 `1007` 并自动重取公钥重试；配置固定私钥后不再轮换。
 - **未配置 `TOTP_ENC_KEY` 时**：使用开发默认值并在启动日志告警；更换密钥后需管理员重置 TOTP。
@@ -209,6 +212,7 @@ mdm-console/
 │   ├── backlog.md                      # 待改进优化点清单（A~G + H 组）
 │   ├── 001-auth-rbac/{spec,plan,tasks}.md
 │   ├── 002-device-groups/{spec,plan,tasks}.md
+│   ├── 003-device-heartbeat/{spec,plan,tasks}.md
 │   └── 012-navigation-modularity/{spec,plan,tasks}.md
 ├── docs/                               # 需求分析、盲区补充、开发规范、用例、验证记录（verification/）
 ├── backend/                            # Python 3.13 + FastAPI
@@ -221,10 +225,10 @@ mdm-console/
 │   │   └── modules/                    # 按业务域分包
 │   │       ├── auth/                   # api.py schemas.py service.py password_policy.py
 │   │       ├── system/                 # api/{admins,roles,permissions}.py + schemas/ + services/
-│   │       ├── device/                 # api/{device_portal,devices,groups,tokens}.py + schemas.py + service.py + device_auth.py
+│   │       ├── device/                 # api/{device_portal,devices,groups,tokens}.py + schemas.py + service.py + device_auth.py + presence.py
 │   │       └── health/api.py
 │   ├── alembic/ + alembic.ini          # 迁移（0001_init_auth_rbac → 0002_device_groups）
-│   ├── tests/                          # 13 个 test_*.py（122 项）+ conftest.py support.py support_002.py
+│   ├── tests/                          # 16 个 test_*.py（159 项）+ conftest.py support.py support_002.py
 │   ├── pyproject.toml                  # 依赖与 pytest / ruff 配置
 │   └── .env.example                    # 环境变量样例（复制为 .env）
 ├── scripts/                            # 独立验收脚本（e2e_001_smoke.py：黑盒 E2E，不依赖 tests/ 内部 helper）
@@ -266,12 +270,16 @@ mdm-console/
 | [`mdm-console/specs/002-device-groups/spec.md`](./mdm-console/specs/002-device-groups/spec.md) | 002 规格（Approved）：注册令牌、设备身份与设备令牌、多对多分组、模拟注册、AC-01~AC-54、DoD |
 | [`mdm-console/specs/002-device-groups/plan.md`](./mdm-console/specs/002-device-groups/plan.md) | 002 技术方案：5 张表、10 项权限键、13 个审计 action、前后端文件清单、AC 覆盖矩阵 |
 | [`mdm-console/specs/002-device-groups/tasks.md`](./mdm-console/specs/002-device-groups/tasks.md) | 002 任务清单（T01~T08） |
+| [`mdm-console/specs/003-device-heartbeat/spec.md`](./mdm-console/specs/003-device-heartbeat/spec.md) | 003 规格（Approved v1.2）：设备心跳、`lastSeenAt` 纯派生在线、版本/ROM/SPL 变更审计、模拟心跳、AC-01~AC-46、DoD |
+| [`mdm-console/specs/003-device-heartbeat/plan.md`](./mdm-console/specs/003-device-heartbeat/plan.md) | 003 技术方案：无新迁移、`presence.is_online`、配置校验、前后端文件清单、AC 覆盖矩阵 |
+| [`mdm-console/specs/003-device-heartbeat/tasks.md`](./mdm-console/specs/003-device-heartbeat/tasks.md) | 003 任务清单（T01~T06） |
 | [`mdm-console/specs/012-navigation-modularity/spec.md`](./mdm-console/specs/012-navigation-modularity/spec.md) | 012 规格（Approved）：一级菜单分组、新路由口径、前后端按业务域分包、AC-01~AC-12、DoD |
 | [`mdm-console/specs/012-navigation-modularity/plan.md`](./mdm-console/specs/012-navigation-modularity/plan.md) | 012 技术方案：文件移动表、菜单配置、路由与账号安全页设计、AC 覆盖矩阵 |
 | [`mdm-console/specs/012-navigation-modularity/tasks.md`](./mdm-console/specs/012-navigation-modularity/tasks.md) | 012 任务清单（T01~T09） |
 | [`mdm-console/docs/verification/001-auth-rbac.md`](./mdm-console/docs/verification/001-auth-rbac.md) | **001 验证记录**：测试命令与通过数、AC 覆盖表、独立 E2E 100 项断言、存储与密钥核对、页面实测与抓包记录、未覆盖项、结论（末尾含 012 轮次追溯补记） |
 | [`mdm-console/docs/verification/012-navigation-modularity.md`](./mdm-console/docs/verification/012-navigation-modularity.md) | **012 验证记录**：菜单分组与新路由实测、前后端分包门禁、AC-01~AC-12 覆盖表、浏览器 24 项断言与 1007 公钥轮换重试、DoD 结论 |
 | [`mdm-console/docs/verification/002-device-groups.md`](./mdm-console/docs/verification/002-device-groups.md) | **002 验证记录**：后端门禁与 001 回归、AC-01~AC-54 覆盖表、浏览器/设备端 129 项断言（含 P1 修复后复验）、存储与审计核对、DoD 结论 |
+| [`mdm-console/docs/verification/003-device-heartbeat.md`](./mdm-console/docs/verification/003-device-heartbeat.md) | **003 验证记录**：后端门禁与 001/002 回归、AC-01~AC-46 覆盖表、真实浏览器与设备端 70 项断言（离线→模拟心跳→在线→筛选→15 秒轮询→无权限 403）、存储与审计核对、DoD 结论（建议放行） |
 | [`mdm-console/docs/test-cases.md`](./mdm-console/docs/test-cases.md) | 测试用例清单（内部口径：冒烟集、回归触发矩阵、负向边界） |
 | [`mdm-console/docs/api-decisions.md`](./mdm-console/docs/api-decisions.md) | 内部接口口径决议（内部文件，不对外投递） |
 

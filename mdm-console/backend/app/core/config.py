@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -45,6 +46,19 @@ class Settings(BaseSettings):
 
     # ---- CORS ----
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # ---- 003 设备心跳与在线状态 ----
+    HEARTBEAT_INTERVAL_SECONDS: int = Field(default=60, ge=10, le=3600)
+    HEARTBEAT_ONLINE_TTL_SECONDS: int = Field(default=90, ge=10, le=3600)
+
+    @model_validator(mode="after")
+    def _check_heartbeat_ttl(self) -> Settings:
+        """AC-16：在线 TTL 必须 ≥ 心跳间隔，配置非法时构造即失败（应用不启动）。"""
+        if self.HEARTBEAT_ONLINE_TTL_SECONDS < self.HEARTBEAT_INTERVAL_SECONDS:
+            raise ValueError(
+                "HEARTBEAT_ONLINE_TTL_SECONDS 必须大于或等于 HEARTBEAT_INTERVAL_SECONDS"
+            )
+        return self
 
     @property
     def cors_origins(self) -> list[str]:

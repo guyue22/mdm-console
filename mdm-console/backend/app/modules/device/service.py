@@ -1,7 +1,9 @@
-"""002 设备域业务服务：注册令牌、设备注册（真实/模拟唯一共用）、主数据与分组成员。
+"""002/003 设备域业务服务：注册令牌、设备注册（真实/模拟唯一共用）、主数据、分组与心跳。
 
 事务边界：一个动作一个事务；注册事务原子完成「令牌校验→used_count+1→设备落库→预绑分组写入」。
 审计沿用 `app.audit.record()` 独立 Session，detail 只记非敏感字段，绝不写明文令牌或哈希。
+003 心跳：只写 `last_seen_at`（元数据有变更时才刷新 4 个元数据列与 `updated_at`），
+在线状态一律由 `presence.is_online()` 派生，不落库、不缓存。
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import audit
 from app.core import clock
+from app.core.config import get_settings
 from app.core.exceptions import (
     CODE_BUSINESS,
     CODE_CONFLICT,
@@ -26,6 +29,7 @@ from app.core.exceptions import (
     MSG_DEVICE_GROUP_NOT_FOUND,
     MSG_DEVICE_ID_EXISTS,
     MSG_DEVICE_NOT_FOUND,
+    MSG_DEVICE_NOT_HEARTBEATABLE,
     MSG_DEVICE_RETIRED,
     MSG_ENROLLMENT_TOKEN_INVALID,
     MSG_ENROLLMENT_TOKEN_NOT_FOUND,
@@ -51,6 +55,7 @@ from app.models.enums import (
     EnrollmentTokenStatus,
 )
 from app.modules.device.device_auth import generate_token, hash_token
+from app.modules.device.presence import is_online
 from app.modules.device.schemas import (
     RULE_JSON_MAX_BYTES,
     DeviceGroupCreateRequest,
@@ -63,6 +68,8 @@ from app.modules.device.schemas import (
     EnrollmentTokenCreateRequest,
     EnrollmentTokenCreateResult,
     EnrollmentTokenItem,
+    HeartbeatRequest,
+    HeartbeatResult,
     SimulateRegisterRequest,
     UpdateDeviceRequest,
 )
@@ -132,6 +139,7 @@ def device_item(row: Device) -> DeviceItem:
         asset_no=row.asset_no,
         registered_at=clock.to_iso(row.registered_at) or "",
         last_seen_at=clock.to_iso(row.last_seen_at),
+        online=is_online(row.last_seen_at),
         created_at=clock.to_iso(row.created_at) or "",
         updated_at=clock.to_iso(row.updated_at) or "",
     )
@@ -154,6 +162,7 @@ def portal_me(db: Session, row: Device) -> DevicePortalMeResponse:
         asset_no=row.asset_no,
         registered_at=clock.to_iso(row.registered_at) or "",
         last_seen_at=clock.to_iso(row.last_seen_at),
+        online=is_online(row.last_seen_at),
         created_at=clock.to_iso(row.created_at) or "",
         updated_at=clock.to_iso(row.updated_at) or "",
         group_ids=_device_group_ids(db, row.id),
@@ -502,6 +511,7 @@ def list_devices(
     keyword: str | None,
     group_id: int | None,
     status: DeviceStatus | None,
+    online: bool | None = None,
 ) -> dict[str, object]:
     conditions = []
     if keyword:
@@ -523,6 +533,16 @@ def list_devices(
                 select(DeviceGroupMember.device_id).where(DeviceGroupMember.group_id == group_id)
             )
         )
+    if online is not None:
+        # 与 presence.is_online() 同一口径（闭区间）：last_seen_at >= now - TTL 即在线
+        cutoff = clock.now() - timedelta(seconds=get_settings().HEARTBEAT_ONLINE_TTL_SECONDS)
+        if online:
+            conditions.append(Device.last_seen_at.is_not(None))
+            conditions.append(Device.last_seen_at >= cutoff)
+        else:
+            conditions.append(
+                or_(Device.last_seen_at.is_(None), Device.last_seen_at < cutoff)
+            )
 
     count_stmt = select(func.count()).select_from(Device)
     list_stmt = select(Device).order_by(Device.id.asc())
@@ -635,6 +655,128 @@ def delete_device(
         target_id=device_id[:64],
         detail=audit.describe(deviceId=device_id),
         ip=ip,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 003 心跳与模拟心跳（AC-01~AC-10 / AC-17~AC-24 / AC-31~AC-34）
+# --------------------------------------------------------------------------- #
+#: 心跳可上报的元数据字段（模型属性名 → 审计 detail 中的 camelCase 字段名）
+HEARTBEAT_FIELDS: tuple[tuple[str, str], ...] = (
+    ("android_version", "androidVersion"),
+    ("api_level", "apiLevel"),
+    ("rom", "rom"),
+    ("security_patch_level", "securityPatchLevel"),
+)
+
+
+def _metadata_audit_detail(
+    device: Device, changes: dict[str, dict[str, object]], simulated: bool
+) -> str:
+    """构造 `DEVICE_METADATA_CHANGED` 的 detail（AC-21：始终合法 JSON 且 ≤ 列上限）。
+
+    正常保留 `changes` 前后值；若序列化后超过 `audit.DETAIL_MAX_LEN`（001 `audit_log.detail`
+    的 `VARCHAR(500)` 上限，不改列），退化为只含变更字段名的紧凑 JSON（`truncated=true`），
+    仍只写 1 条审计；`audit.record()` 的截断仅作最后防线。
+    """
+    detail: dict[str, object] = {"deviceId": device.device_id, "changes": changes}
+    if simulated:
+        detail["simulated"] = True
+    text = json.dumps(detail, ensure_ascii=False, separators=(",", ":"))
+    if len(text) <= audit.DETAIL_MAX_LEN:
+        return text
+
+    degraded: dict[str, object] = {
+        "deviceId": device.device_id,
+        "changed": sorted(changes),
+    }
+    if simulated:
+        degraded["simulated"] = True
+    degraded["truncated"] = True
+    return json.dumps(degraded, ensure_ascii=False, separators=(",", ":"))
+
+
+def heartbeat(
+    db: Session,
+    device: Device,
+    payload: HeartbeatRequest | None,
+    *,
+    session_factory: sessionmaker[Session],
+    ip: str | None,
+    simulated: bool = False,
+) -> HeartbeatResult:
+    """真实心跳与模拟心跳唯一共用实现（AC-01~AC-24）。
+
+    - 恒写 `last_seen_at = now`（高频写入，不刷新 `updated_at`）；
+    - 仅 `payload.model_fields_set` 中出现且非 null 的字段参与比较（显式 null 等同未传）；
+    - 至少一个字段变化才更新元数据列 + `updated_at = now`，并写 1 条 `DEVICE_METADATA_CHANGED`；
+    - 心跳本身不逐条审计；detail 只含 deviceId / changes / simulated，绝不含令牌或哈希；
+    - 审计 detail 恒为合法 JSON 且 ≤ `audit_log.detail` 列上限（超长退化为仅字段名，见 helper）。
+    """
+    now = clock.now()
+    changes: dict[str, dict[str, object]] = {}
+    if payload is not None:
+        for field, camel in HEARTBEAT_FIELDS:
+            if field not in payload.model_fields_set:
+                continue
+            new_value = getattr(payload, field)
+            if new_value is None:
+                continue
+            old_value = getattr(device, field)
+            if old_value == new_value:
+                continue
+            changes[camel] = {"from": old_value, "to": new_value}
+            setattr(device, field, new_value)
+    if changes:
+        device.updated_at = now
+    device.last_seen_at = now
+    db.commit()
+    db.refresh(device)
+
+    if changes:
+        audit.record(
+            session_factory,
+            action=AuditAction.DEVICE_METADATA_CHANGED,
+            actor_type=ActorType.DEVICE,
+            actor_id=device.id,
+            target_type=AuditTargetType.DEVICE,
+            target_id=device.device_id[:64],
+            detail=_metadata_audit_detail(device, changes, simulated),
+            ip=ip,
+        )
+
+    return HeartbeatResult(
+        server_time=clock.to_iso(now) or "",
+        next_heartbeat_seconds=get_settings().HEARTBEAT_INTERVAL_SECONDS,
+        last_seen_at=clock.to_iso(device.last_seen_at) or "",
+        metadata_changed=bool(changes),
+    )
+
+
+def simulate_heartbeat(
+    db: Session,
+    device_pk: int,
+    payload: HeartbeatRequest | None,
+    *,
+    actor: AdminUser,
+    session_factory: sessionmaker[Session],
+    ip: str | None,
+) -> HeartbeatResult:
+    """管理端模拟心跳（AC-31~AC-34）：仅 ACTIVE 设备可模拟，复用 `heartbeat()`。
+
+    `actor` 仅作调用契约对称（权限已由路由 `PUT /api/devices` 校验）；
+    审计主体按 003 spec §5 仍为 `actor_type=DEVICE`、`actor_id=device.id`，`detail.simulated=true`。
+    """
+    row = _get_device(db, device_pk)
+    if DeviceStatus(row.status) != DeviceStatus.ACTIVE:
+        raise AppError(CODE_BUSINESS, MSG_DEVICE_NOT_HEARTBEATABLE, 400)
+    return heartbeat(
+        db,
+        row,
+        payload,
+        session_factory=session_factory,
+        ip=ip,
+        simulated=True,
     )
 
 

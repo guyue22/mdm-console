@@ -247,7 +247,7 @@ def test_audit_events_cover_spec_table(
         "ROLE_DELETE",
         "ACCESS_DENIED",
     }
-    assert len(list(AuditAction)) == 32
+    assert len(list(AuditAction)) == 33  # 003：32 → 33（新增 DEVICE_METADATA_CHANGED）
     assert expected <= recorded, expected - recorded
 
 

@@ -195,6 +195,8 @@ export interface DeviceItem {
   assetNo: string | null
   registeredAt: string
   lastSeenAt: string | null
+  /** 在线状态（003）：服务端按 lastSeenAt 与心跳 TTL 纯派生，每项响应必带 */
+  online: boolean
   createdAt: string
   updatedAt: string
 }
@@ -205,6 +207,8 @@ export interface DeviceListParams {
   keyword?: string
   groupId?: number
   status?: DeviceStatus
+  /** 003：不传 = 全部；true 仅在线；false 仅离线（含从未心跳） */
+  online?: boolean
 }
 
 /** PATCH /api/devices/{id}：归属/资产字段与设备基础信息 */
@@ -284,4 +288,27 @@ export interface DeviceRegistrationResult {
   groupIds: number[]
   status: DeviceStatus
   registeredAt: string
+}
+
+// ---------------------------------------------------------------------------
+// 003 设备心跳与在线状态（管理端模拟心跳响应与真实心跳同构，不含任何令牌/哈希）
+// ---------------------------------------------------------------------------
+
+export interface HeartbeatResult {
+  /** 本次心跳的服务端时间（UTC ISO ...Z） */
+  serverTime: string
+  /** 建议的下次心跳间隔（秒） */
+  nextHeartbeatSeconds: number
+  /** 写入后的 lastSeenAt（UTC ISO ...Z） */
+  lastSeenAt: string
+  /** 本次心跳是否发生元数据变更（变更才写 DEVICE_METADATA_CHANGED 审计） */
+  metadataChanged: boolean
+}
+
+/** 模拟心跳可选元数据；全部可选，空对象等价于仅刷新 lastSeenAt */
+export interface SimulateHeartbeatPayload {
+  androidVersion?: string
+  apiLevel?: number
+  rom?: string
+  securityPatchLevel?: string
 }

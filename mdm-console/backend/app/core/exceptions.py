@@ -69,6 +69,9 @@ MSG_INVALID_RULE_JSON = "ruleJson 必须为合法 JSON 且不超过 4096 字节"
 MSG_TOKEN_NAME_EXISTS = "注册令牌名称已存在"
 MSG_DEVICE_GROUP_NAME_EXISTS = "分组名称已存在"
 
+# ---- 003 设备心跳与在线状态 ----
+MSG_DEVICE_NOT_HEARTBEATABLE = "设备已禁用或退役，无法模拟心跳"
+
 
 class AppError(Exception):
     """业务异常：由 main.py 的异常处理器统一转成 `{code, message, data}`。"""

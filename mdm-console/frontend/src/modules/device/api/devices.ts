@@ -1,16 +1,33 @@
 /**
- * 设备管理端接口（见 002 spec §3.2，AC-21~AC-28）。
- * 权限键：GET /api/devices、PUT /api/devices、DELETE /api/devices。
+ * 设备管理端接口（见 002 spec §3.2、AC-21~AC-28；003 spec §3.2、AC-25~AC-27、AC-31~AC-35）。
+ * 权限键：GET /api/devices、PUT /api/devices、DELETE /api/devices（003 不新增权限键，模拟心跳复用 PUT）。
  */
 import { request } from "@/shared/http"
-import type { DeviceItem, DeviceListParams, PageResult, UpdateDevicePayload } from "@/shared/types"
+import type {
+  DeviceItem,
+  DeviceListParams,
+  HeartbeatResult,
+  PageResult,
+  SimulateHeartbeatPayload,
+  UpdateDevicePayload,
+} from "@/shared/types"
 
-/** GET /api/devices */
+/** GET /api/devices（online 仅在三态明确时携带：true/false → 查询串 "true"/"false"） */
 export function listDevices(params: DeviceListParams): Promise<PageResult<DeviceItem>> {
+  const query: Record<string, string | number | boolean | undefined> = {
+    page: params.page,
+    size: params.size,
+    keyword: params.keyword,
+    groupId: params.groupId,
+    status: params.status,
+  }
+  if (params.online !== undefined) {
+    query.online = params.online
+  }
   return request<PageResult<DeviceItem>>({
     url: "/devices",
     method: "GET",
-    params,
+    params: query,
   })
 }
 
@@ -52,5 +69,20 @@ export function deleteDevice(id: number): Promise<null> {
   return request<null>({
     url: `/devices/${id}`,
     method: "DELETE",
+  })
+}
+
+/**
+ * POST /api/devices/{id}/simulate-heartbeat（003：管理台模拟心跳，需 PUT /api/devices）。
+ * 与设备端真实心跳共用同一服务；body 省略时以空对象 `{}` 提交（仅刷新 lastSeenAt）。
+ */
+export function simulateHeartbeat(
+  id: number,
+  payload?: SimulateHeartbeatPayload,
+): Promise<HeartbeatResult> {
+  return request<HeartbeatResult>({
+    url: `/devices/${id}/simulate-heartbeat`,
+    method: "POST",
+    data: payload ?? {},
   })
 }

@@ -94,6 +94,7 @@ def test_ac22_device_response_whitelist(client, base_data, admin_token):
         "assetNo",
         "registeredAt",
         "lastSeenAt",
+        "online",
         "createdAt",
         "updatedAt",
     }

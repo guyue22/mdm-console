@@ -1,4 +1,4 @@
-"""管理端设备路由（6 个端点，权限键取自 core/permissions.py 常量）。"""
+"""管理端设备路由（7 个端点，权限键取自 core/permissions.py 常量；003 不新增权限键）。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,12 @@ from app.core.response import ok
 from app.models import AdminUser
 from app.models.enums import DeviceStatus
 from app.modules.device import service
-from app.modules.device.schemas import DeviceItem, UpdateDeviceRequest
+from app.modules.device.schemas import (
+    DeviceItem,
+    HeartbeatRequest,
+    HeartbeatResult,
+    UpdateDeviceRequest,
+)
 
 router = APIRouter(tags=["devices"])
 
@@ -30,11 +35,18 @@ def list_devices(
     keyword: Annotated[str | None, Query(max_length=50)] = None,
     group_id: Annotated[int | None, Query(ge=1, alias="groupId")] = None,
     status: DeviceStatus | None = None,
+    online: Annotated[bool | None, Query()] = None,
 ) -> dict[str, Any]:
-    """AC-21/AC-22/AC-35：分页、keyword/分组/状态筛选，响应白名单不含哈希。"""
+    """AC-21/AC-22/AC-35：分页、keyword/分组/状态/在线筛选，响应白名单不含哈希。"""
     return ok(
         service.list_devices(
-            db, page=page, size=size, keyword=keyword, group_id=group_id, status=status
+            db,
+            page=page,
+            size=size,
+            keyword=keyword,
+            group_id=group_id,
+            status=status,
+            online=online,
         )
     )
 
@@ -114,6 +126,26 @@ def retire_device(
         ip=client_ip(request),
     )
     return ok(item)
+
+
+@router.post("/api/devices/{device_id}/simulate-heartbeat")
+def simulate_heartbeat(
+    request: Request,
+    device_id: int,
+    admin: Annotated[AdminUser, Depends(_perm_put)],
+    db: Annotated[Session, Depends(get_db)],
+    payload: HeartbeatRequest | None = None,
+) -> dict[str, Any]:
+    """AC-31~AC-34：管理端模拟心跳（复用真实心跳服务）；非 ACTIVE 设备 400/1006。"""
+    result: HeartbeatResult = service.simulate_heartbeat(
+        db,
+        device_id,
+        payload,
+        actor=admin,
+        session_factory=request.app.state.session_factory,
+        ip=client_ip(request),
+    )
+    return ok(result)
 
 
 @router.delete("/api/devices/{device_id}")

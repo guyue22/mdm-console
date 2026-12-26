@@ -1,4 +1,4 @@
-"""002 设备域 Pydantic v2 请求/响应模型（统一继承 ApiModel：camelCase、extra=forbid）。
+"""002/003 设备域 Pydantic v2 请求/响应模型（统一继承 ApiModel：camelCase、extra=forbid）。
 
 响应白名单禁止出现 `token_hash` / `device_token_hash` / 明文令牌以外的任何密钥字段。
 """
@@ -77,6 +77,27 @@ class DeviceRegistrationResult(ApiModel):
 
 
 # --------------------------------------------------------------------------- #
+# 003 心跳（设备端 / 管理端模拟共用请求体；字段全部可选）
+# --------------------------------------------------------------------------- #
+class HeartbeatRequest(ApiModel):
+    """心跳请求体：未知字段（如 batteryLevel）→ 422/1001；显式 null 等同未传。"""
+
+    android_version: str | None = Field(default=None, max_length=32)
+    api_level: int | None = Field(default=None, ge=20, le=40)
+    rom: str | None = Field(default=None, max_length=64)
+    security_patch_level: str | None = Field(default=None, pattern=SPL_PATTERN)
+
+
+class HeartbeatResult(ApiModel):
+    """心跳响应：不含任何令牌或哈希。"""
+
+    server_time: str
+    next_heartbeat_seconds: int
+    last_seen_at: str
+    metadata_changed: bool
+
+
+# --------------------------------------------------------------------------- #
 # 设备端 GET /api/device/v1/me
 # --------------------------------------------------------------------------- #
 class DevicePortalMeResponse(ApiModel):
@@ -95,6 +116,7 @@ class DevicePortalMeResponse(ApiModel):
     asset_no: str | None = None
     registered_at: str
     last_seen_at: str | None = None
+    online: bool
     created_at: str
     updated_at: str
     group_ids: list[int]
@@ -122,6 +144,7 @@ class DeviceItem(ApiModel):
     asset_no: str | None = None
     registered_at: str
     last_seen_at: str | None = None
+    online: bool
     created_at: str
     updated_at: str
 

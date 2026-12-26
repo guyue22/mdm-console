@@ -198,8 +198,8 @@ def test_ac51_alembic_upgrade_and_downgrade(tmp_path):
 
 
 def test_ac52_all_32_audit_actions_covered(client, app, base_data, admin_token):
-    """13 个新 action 全部由真实操作触发；全量 32 个 action 定义完整。"""
-    assert len(list(AuditAction)) == 32
+    """13 个新 action 全部由真实操作触发；全量 33 个 action 定义完整（003 新增 1 项）。"""
+    assert len(list(AuditAction)) == 33
     h = support_002.h(admin_token)
     group = support_002.create_group(client, admin_token, name="全审计分组")
     token = support_002.create_token(
