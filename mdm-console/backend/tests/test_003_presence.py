@@ -272,9 +272,9 @@ def test_ac28_permission_keys_unchanged_and_default_role_denied(
     client, app, public_pem, base_data, admin_token, frozen_clock
 ):
     # AC-28
-    assert len(all_keys()) == 25
+    assert len(all_keys()) == 37  # 004：25 → 37（策略管理 12 项）
     groups = client.get("/api/permissions", headers=support_002.h(admin_token)).json()["data"]
-    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10]
+    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10, 12]
     assert {item["key"] for group in groups for item in group["interfaces"]} == set(all_keys())
 
     data = _new_device(client, admin_token, "pres-ac28", name="在线-28")

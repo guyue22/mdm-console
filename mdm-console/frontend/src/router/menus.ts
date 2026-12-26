@@ -44,6 +44,24 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
+    title: "策略管理",
+    icon: "Document",
+    children: [
+      {
+        path: "/policies",
+        title: "策略列表",
+        permission: "GET /api/policies",
+        icon: "Tickets",
+      },
+      {
+        path: "/policy-conflicts",
+        title: "冲突检测",
+        permission: "GET /api/policy-conflicts",
+        icon: "Warning",
+      },
+    ],
+  },
+  {
     title: "系统管理",
     icon: "Setting",
     children: [

@@ -8,7 +8,13 @@ from pathlib import Path
 from sqlalchemy import inspect, select
 
 from alembic import command
-from app.core.permissions import MODULE_ADMIN, MODULE_DEVICE, MODULE_ROLE, all_keys
+from app.core.permissions import (
+    MODULE_ADMIN,
+    MODULE_DEVICE,
+    MODULE_POLICY,
+    MODULE_ROLE,
+    all_keys,
+)
 from app.db.migrate import make_alembic_config
 from app.db.session import build_engine
 from app.models import Device, EnrollmentToken
@@ -103,13 +109,18 @@ def test_ac39_sim_device_token_only_hash(client, app, base_data, admin_token):
 
 def test_ac40_permission_catalog_25(client, base_data, admin_token):
     keys = all_keys()
-    assert len(keys) == 25
+    assert len(keys) == 37  # 004：25 → 37（策略管理 12 项）
     assert set(keys) >= NEW_PERMISSION_KEYS
     resp = client.get("/api/permissions", headers=support_002.h(admin_token))
     assert resp.status_code == 200
     groups = resp.json()["data"]
-    assert [group["module"] for group in groups] == [MODULE_ROLE, MODULE_ADMIN, MODULE_DEVICE]
-    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10]
+    assert [group["module"] for group in groups] == [
+        MODULE_ROLE,
+        MODULE_ADMIN,
+        MODULE_DEVICE,
+        MODULE_POLICY,
+    ]
+    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10, 12]
     assert {item["key"] for item in groups[2]["interfaces"]} == NEW_PERMISSION_KEYS
 
 
@@ -199,7 +210,7 @@ def test_ac51_alembic_upgrade_and_downgrade(tmp_path):
 
 def test_ac52_all_32_audit_actions_covered(client, app, base_data, admin_token):
     """13 个新 action 全部由真实操作触发；全量 33 个 action 定义完整（003 新增 1 项）。"""
-    assert len(list(AuditAction)) == 33
+    assert len(list(AuditAction)) == 40  # 004：33 → 40（新增策略 7 项）
     h = support_002.h(admin_token)
     group = support_002.create_group(client, admin_token, name="全审计分组")
     token = support_002.create_token(

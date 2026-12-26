@@ -72,6 +72,14 @@ MSG_DEVICE_GROUP_NAME_EXISTS = "分组名称已存在"
 # ---- 003 设备心跳与在线状态 ----
 MSG_DEVICE_NOT_HEARTBEATABLE = "设备已禁用或退役，无法模拟心跳"
 
+# ---- 004 策略管理与冲突检测 ----
+MSG_POLICY_NAME_EXISTS = "策略名称已存在"
+MSG_POLICY_NOT_FOUND = "策略不存在"
+MSG_POLICY_BAD_TRANSITION = "当前状态不允许该操作"
+MSG_POLICY_BODY_UNKNOWN_FIELD = "策略体包含未知字段"
+MSG_POLICY_BODY_EMPTY = "策略体至少包含一个控制项"
+MSG_POLICY_ASSIGNMENT_NOT_FOUND = "策略分配不存在"
+
 
 class AppError(Exception):
     """业务异常：由 main.py 的异常处理器统一转成 `{code, message, data}`。"""

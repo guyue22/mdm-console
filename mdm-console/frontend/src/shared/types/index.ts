@@ -312,3 +312,155 @@ export interface SimulateHeartbeatPayload {
   rom?: string
   securityPatchLevel?: string
 }
+
+// ---------------------------------------------------------------------------
+// 004 策略管理与冲突检测（camelCase 与后端契约一致；body 只含白名单字段）
+// ---------------------------------------------------------------------------
+
+export type PolicyStatus = "DRAFT" | "ACTIVE" | "DISABLED"
+
+/** 字段类型：bool（开关）/ int（整数，带范围约束） */
+export type PolicyFieldType = "bool" | "int"
+
+/** 字段取值：布尔或整数（严格类型由后端校验，前端不做类型转换） */
+export type PolicyFieldValue = boolean | number
+
+/** 策略体：字段 key → 取值；只包含用户已设置的字段 */
+export type PolicyBody = Record<string, PolicyFieldValue>
+
+/** 字段范围约束（int 字段带 min/max，unit 仅用于提示文案） */
+export interface PolicyFieldConstraints {
+  min?: number
+  max?: number
+  unit?: string
+}
+
+export interface PolicyFieldMeta {
+  key: string
+  label: string
+  type: PolicyFieldType
+  minApiLevel: number
+  /** 同优先级冲突裁定用的严格方向标识（前端仅展示，不参与裁定计算） */
+  strictness: string
+  constraints?: PolicyFieldConstraints | null
+}
+
+export interface PolicyFieldListResult {
+  items: PolicyFieldMeta[]
+}
+
+export interface PolicyListItem {
+  id: number
+  name: string
+  description: string | null
+  priority: number
+  status: PolicyStatus
+  version: number
+  fieldCount: number
+  assignmentCount: number
+  updatedAt: string
+}
+
+export type PolicyAssignmentTargetType = "GROUP" | "DEVICE"
+
+export interface PolicyAssignmentItem {
+  id: number
+  targetType: PolicyAssignmentTargetType
+  targetId: number
+  /** 分组名或 deviceId（由后端解析） */
+  targetName: string
+}
+
+/** 字段兼容提示（B4）：受影响设备的 apiLevel < 字段 minApiLevel */
+export interface PolicyFieldWarning {
+  field: string
+  minApiLevel: number
+  affectedDeviceCount: number
+  sampleDevices: string[]
+}
+
+export interface PolicyDetail {
+  id: number
+  name: string
+  description: string | null
+  priority: number
+  status: PolicyStatus
+  version: number
+  body: PolicyBody
+  assignments: PolicyAssignmentItem[]
+  fieldWarnings: PolicyFieldWarning[]
+  conflictCount: number
+  createdByUsername: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PolicyVersionItem {
+  version: number
+  name: string
+  description: string | null
+  priority: number
+  body: PolicyBody
+  createdByUsername: string
+  createdAt: string
+}
+
+export interface PolicyVersionListResult {
+  items: PolicyVersionItem[]
+}
+
+export interface PolicyListParams {
+  page: number
+  size: number
+  keyword?: string
+  status?: PolicyStatus
+}
+
+export interface PolicyCreatePayload {
+  name: string
+  description?: string | null
+  priority?: number
+  body: PolicyBody
+}
+
+/** PUT /api/policies/{id}：支持部分字段更新 */
+export interface PolicyUpdatePayload {
+  name?: string
+  description?: string | null
+  priority?: number
+  body?: PolicyBody
+}
+
+export interface PolicyAssignmentPayload {
+  targetType: PolicyAssignmentTargetType
+  targetIds: number[]
+}
+
+/** 冲突项中的一路取值（策略 + 优先级 + 该字段取值） */
+export interface ConflictValue {
+  policyId: number
+  policyName: string
+  priority: number
+  value: PolicyFieldValue
+}
+
+export interface ConflictItem {
+  field: string
+  /** 按 priority 降序、同 priority 按严格度降序 */
+  values: ConflictValue[]
+  /** 裁定预览：优先级最高（并列取更严格值）的策略 id；最终生效值归 005 */
+  preferredPolicyId: number
+  affectedDeviceCount: number
+  /** deviceId 列表，最多 50 条；超出时 devicesTruncated=true */
+  affectedDevices: string[]
+  devicesTruncated: boolean
+}
+
+export interface PolicyConflictParams {
+  policyId?: number
+}
+
+export interface PolicyConflictResult {
+  items: ConflictItem[]
+  total: number
+}

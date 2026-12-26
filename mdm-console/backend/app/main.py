@@ -35,6 +35,7 @@ from app.db.session import build_engine, build_session_factory
 from app.modules.auth import api as auth_api
 from app.modules.device import api as device_api
 from app.modules.health import api as health_api
+from app.modules.policy import api as policy_api
 from app.modules.system.api import admins as admins_api
 from app.modules.system.api import permissions as permissions_api
 from app.modules.system.api import roles as roles_api
@@ -158,6 +159,8 @@ def create_app(settings: Settings | None = None, run_lifespan: bool = True) -> F
     app.include_router(admins_api.router)
     app.include_router(device_api.device_portal_router)
     for router in device_api.management_routers:
+        app.include_router(router)
+    for router in policy_api.routers:
         app.include_router(router)
     return app
 

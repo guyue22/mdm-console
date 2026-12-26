@@ -1,4 +1,4 @@
-"""接口权限目录（25 项，3 个模块）：权限键 = `METHOD 路径模板`（见 001/002 spec §3.2）。
+"""接口权限目录（37 项，4 个模块）：权限键 = `METHOD 路径模板`（见 001/002/004 spec §3.2）。
 
 - 受保护端点必须登记在此；路由注册时从常量取键，禁止散落字符串。
 - 公开端点（/api/health、/api/auth/public-key、/api/auth/login、/api/auth/mfa/verify）
@@ -13,6 +13,7 @@ from typing import Any
 MODULE_ROLE = "角色与权限"
 MODULE_ADMIN = "管理员管理"
 MODULE_DEVICE = "设备管理"
+MODULE_POLICY = "策略管理"
 
 # ---- 权限键常量（角色与权限 5 项） ----
 P_GET_PERMISSIONS = "GET /api/permissions"
@@ -44,6 +45,20 @@ P_DELETE_DEVICE_GROUPS = "DELETE /api/device-groups"
 P_GET_ENROLLMENT_TOKENS = "GET /api/enrollment-tokens"
 P_POST_ENROLLMENT_TOKENS = "POST /api/enrollment-tokens"
 P_PUT_ENROLLMENT_TOKENS = "PUT /api/enrollment-tokens"
+
+# ---- 权限键常量（策略管理 12 项，见 004 spec §3.1） ----
+P_GET_POLICY_FIELDS = "GET /api/policy-fields"
+P_GET_POLICIES = "GET /api/policies"
+P_POST_POLICIES = "POST /api/policies"
+P_GET_POLICY = "GET /api/policies/{policy_id}"
+P_PUT_POLICY = "PUT /api/policies/{policy_id}"
+P_DELETE_POLICY = "DELETE /api/policies/{policy_id}"
+P_POST_POLICY_ENABLE = "POST /api/policies/{policy_id}/enable"
+P_POST_POLICY_DISABLE = "POST /api/policies/{policy_id}/disable"
+P_GET_POLICY_VERSIONS = "GET /api/policies/{policy_id}/versions"
+P_POST_POLICY_ASSIGNMENTS = "POST /api/policies/{policy_id}/assignments"
+P_DELETE_POLICY_ASSIGNMENT = "DELETE /api/policies/{policy_id}/assignments/{assignment_id}"
+P_GET_POLICY_CONFLICTS = "GET /api/policy-conflicts"
 
 
 @dataclass(frozen=True)
@@ -138,6 +153,73 @@ PERMISSION_CATALOG: tuple[InterfaceDef, ...] = (
         "吊销注册令牌",
         MODULE_DEVICE,
         310,
+    ),
+    InterfaceDef(
+        P_GET_POLICY_FIELDS,
+        "GET",
+        "/api/policy-fields",
+        "查看策略字段目录",
+        MODULE_POLICY,
+        401,
+    ),
+    InterfaceDef(P_GET_POLICIES, "GET", "/api/policies", "查看策略列表", MODULE_POLICY, 402),
+    InterfaceDef(P_POST_POLICIES, "POST", "/api/policies", "新建策略", MODULE_POLICY, 403),
+    InterfaceDef(
+        P_GET_POLICY, "GET", "/api/policies/{policy_id}", "查看策略详情", MODULE_POLICY, 404
+    ),
+    InterfaceDef(
+        P_PUT_POLICY, "PUT", "/api/policies/{policy_id}", "修改策略", MODULE_POLICY, 405
+    ),
+    InterfaceDef(
+        P_DELETE_POLICY, "DELETE", "/api/policies/{policy_id}", "删除策略", MODULE_POLICY, 406
+    ),
+    InterfaceDef(
+        P_POST_POLICY_ENABLE,
+        "POST",
+        "/api/policies/{policy_id}/enable",
+        "启用策略",
+        MODULE_POLICY,
+        407,
+    ),
+    InterfaceDef(
+        P_POST_POLICY_DISABLE,
+        "POST",
+        "/api/policies/{policy_id}/disable",
+        "停用策略",
+        MODULE_POLICY,
+        408,
+    ),
+    InterfaceDef(
+        P_GET_POLICY_VERSIONS,
+        "GET",
+        "/api/policies/{policy_id}/versions",
+        "查看策略版本历史",
+        MODULE_POLICY,
+        409,
+    ),
+    InterfaceDef(
+        P_POST_POLICY_ASSIGNMENTS,
+        "POST",
+        "/api/policies/{policy_id}/assignments",
+        "批量分配策略",
+        MODULE_POLICY,
+        410,
+    ),
+    InterfaceDef(
+        P_DELETE_POLICY_ASSIGNMENT,
+        "DELETE",
+        "/api/policies/{policy_id}/assignments/{assignment_id}",
+        "移除策略分配",
+        MODULE_POLICY,
+        411,
+    ),
+    InterfaceDef(
+        P_GET_POLICY_CONFLICTS,
+        "GET",
+        "/api/policy-conflicts",
+        "查看策略冲突清单",
+        MODULE_POLICY,
+        412,
     ),
 )
 

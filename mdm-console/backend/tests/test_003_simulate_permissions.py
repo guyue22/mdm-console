@@ -258,17 +258,17 @@ def test_contract_003_openapi_and_catalog(client, app, base_data, admin_token):
         for method in item
         if method in {"get", "post", "put", "patch", "delete"}
     }
-    assert len(paths) == 33
-    assert len(operations) == 41
+    assert len(paths) == 42
+    assert len(operations) == 53
     assert ("POST", "/api/device/v1/heartbeat") in operations
     assert ("POST", "/api/devices/{device_id}/simulate-heartbeat") in operations
 
-    assert len(all_keys()) == 25
-    assert len(list(AuditAction)) == 33
+    assert len(all_keys()) == 37  # 004：25 → 37（策略管理 12 项）
+    assert len(list(AuditAction)) == 40  # 004：33 → 40（新增策略 7 项）
 
     migrations = sorted(
         path.name
         for path in (BACKEND_DIR / "alembic" / "versions").glob("*.py")
         if path.name[:1].isdigit()
     )
-    assert [name[:4] for name in migrations] == ["0001", "0002"]
+    assert [name[:4] for name in migrations] == ["0001", "0002", "0003"]

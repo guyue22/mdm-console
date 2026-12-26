@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.core.permissions import (
     MODULE_ADMIN,
     MODULE_DEVICE,
+    MODULE_POLICY,
     MODULE_ROLE,
     P_GET_ADMINS,
     P_GET_ROLES,
@@ -41,7 +42,12 @@ def test_ac35_permissions_catalog(client, base_data, admin_token):
     assert resp.status_code == 200
     groups = resp.json()["data"]
     assert isinstance(groups, list)
-    assert [group["module"] for group in groups] == [MODULE_ROLE, MODULE_ADMIN, MODULE_DEVICE]
+    assert [group["module"] for group in groups] == [
+        MODULE_ROLE,
+        MODULE_ADMIN,
+        MODULE_DEVICE,
+        MODULE_POLICY,
+    ]
 
     keys: list[str] = []
     for group in groups:
@@ -52,9 +58,9 @@ def test_ac35_permissions_catalog(client, base_data, admin_token):
             assert item["key"] == f"{item['method']} {item['path']}"
             keys.append(item["key"])
 
-    assert len(keys) == 25
+    assert len(keys) == 37  # 004：25 → 37（策略管理 12 项）
     assert keys == list(all_keys())
-    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10]
+    assert [len(group["interfaces"]) for group in groups] == [5, 10, 10, 12]
     assert not any("auth" in key for key in keys)
     assert not any("health" in key for key in keys)
 

@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 模型：001 认证/RBAC + 002 设备注册与分组（见各 spec 数据模型章）。
+"""SQLAlchemy 2.0 模型：001 认证/RBAC + 002 设备注册与分组 + 004 策略（见各 spec 数据模型章）。
 
 约定：时间列一律 naive UTC，由应用写入（clock.now()），不用数据库方言函数。
 """
@@ -20,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.models.enums import AdminStatus, DeviceStatus
+from app.models.enums import AdminStatus, DeviceStatus, PolicyStatus
 
 __all__ = [
     "AdminStatus",
@@ -33,6 +33,10 @@ __all__ = [
     "DeviceStatus",
     "EnrollmentToken",
     "EnrollmentTokenGroup",
+    "Policy",
+    "PolicyAssignment",
+    "PolicyStatus",
+    "PolicyVersion",
     "Role",
     "RolePermission",
 ]
@@ -241,3 +245,84 @@ class DeviceGroupMember(Base):
         primary_key=True,
     )
     joined_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class Policy(Base):
+    """004 策略：body_json 为白名单字段 JSON（≤4096 字节），每次修改 version+1（004 spec §2.2）。"""
+
+    __tablename__ = "policy"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_policy_name"),
+        Index("ix_policy_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=PolicyStatus.DRAFT)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    body_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_user.id", name="fk_policy_created_by"), nullable=False
+    )
+    updated_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_user.id", name="fk_policy_updated_by"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class PolicyVersion(Base):
+    """004 策略版本快照（只追加；UNIQUE(policy_id, version)，004 spec §2.3）。"""
+
+    __tablename__ = "policy_version"
+    __table_args__ = (
+        UniqueConstraint("policy_id", "version", name="uq_policy_version_policy_id_version"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    policy_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("policy.id", ondelete="CASCADE", name="fk_policy_version_policy_id"),
+        nullable=False,
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False)
+    body_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_user.id", name="fk_policy_version_created_by"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class PolicyAssignment(Base):
+    """004 策略分配：GROUP / DEVICE 多对多（UNIQUE(policy_id, target_type, target_id)）。"""
+
+    __tablename__ = "policy_assignment"
+    __table_args__ = (
+        UniqueConstraint(
+            "policy_id",
+            "target_type",
+            "target_id",
+            name="uq_policy_assignment_policy_id_target_type_target_id",
+        ),
+        Index("ix_policy_assignment_target", "target_type", "target_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    policy_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("policy.id", ondelete="CASCADE", name="fk_policy_assignment_policy_id"),
+        nullable=False,
+    )
+    target_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    target_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    assigned_by: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("admin_user.id", name="fk_policy_assignment_assigned_by"),
+        nullable=False,
+    )
+    assigned_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

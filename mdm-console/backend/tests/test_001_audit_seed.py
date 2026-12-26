@@ -247,7 +247,7 @@ def test_audit_events_cover_spec_table(
         "ROLE_DELETE",
         "ACCESS_DENIED",
     }
-    assert len(list(AuditAction)) == 33  # 003：32 → 33（新增 DEVICE_METADATA_CHANGED）
+    assert len(list(AuditAction)) == 40  # 004：33 → 40（新增策略 7 项）
     assert expected <= recorded, expected - recorded
 
 
@@ -330,5 +330,5 @@ def test_seeded_admin_can_complete_login_flow(tmp_path, rsa_pems):
         token = verified.json()["data"]["accessToken"]
         me = client.get("/api/auth/me", headers=support.auth_header(token)).json()["data"]
         assert me["user"]["role"]["isAdmin"] is True
-        assert len(me["permissions"]) == 25
+        assert len(me["permissions"]) == 37  # 004：25 → 37（策略管理 12 项）
         assert me["user"]["totpBound"] is True

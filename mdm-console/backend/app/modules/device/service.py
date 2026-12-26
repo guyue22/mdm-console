@@ -53,6 +53,7 @@ from app.models.enums import (
     AuditTargetType,
     DeviceStatus,
     EnrollmentTokenStatus,
+    PolicyTargetType,
 )
 from app.modules.device.device_auth import generate_token, hash_token
 from app.modules.device.presence import is_online
@@ -643,6 +644,10 @@ def delete_device(
     row = _get_device(db, device_pk)
     device_id = row.device_id
     db.execute(delete(DeviceGroupMember).where(DeviceGroupMember.device_id == row.id))
+    # 004 AC-27：同一事务内清理指向该设备的策略分配（局部 import 避免模块级循环依赖）
+    from app.modules.policy.service import cleanup_policy_assignments_for_targets
+
+    cleanup_policy_assignments_for_targets(db, PolicyTargetType.DEVICE, [row.id])
     db.delete(row)
     db.commit()
     audit.record(
@@ -888,6 +893,10 @@ def delete_device_group(
         raise AppError(CODE_BUSINESS, MSG_GROUP_HAS_DEVICES, 400)
     name = row.name
     db.execute(delete(EnrollmentTokenGroup).where(EnrollmentTokenGroup.group_id == row.id))
+    # 004 AC-27：同一事务内清理指向该分组的策略分配（局部 import 避免模块级循环依赖）
+    from app.modules.policy.service import cleanup_policy_assignments_for_targets
+
+    cleanup_policy_assignments_for_targets(db, PolicyTargetType.GROUP, [row.id])
     db.delete(row)
     db.commit()
     audit.record(

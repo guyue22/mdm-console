@@ -1,5 +1,5 @@
 /**
- * 路由表 + 全局守卫（见 001 spec §9.2、012 spec AC-04/AC-05、002 spec AC-43/AC-44、dev standards §4.4）。
+ * 路由表 + 全局守卫（见 001 spec §9.2、012 spec AC-04/AC-05、002 spec AC-43/AC-44、004 spec AC-46、dev standards §4.4）。
  * 仅注册新路径；/admins、/roles 不再注册，由 catch-all 重定向至 / → /overview。
  * 守卫顺序：未登录 → /login?redirect=；有 token 未加载 user → fetchMe()；已登录访问 /login → /；meta.permission 不满足 → 提示并回 /overview。
  */
@@ -57,6 +57,18 @@ const routes: RouteRecordRaw[] = [
         name: "enrollment-tokens",
         component: () => import("@/modules/device/views/EnrollmentTokensView.vue"),
         meta: { title: "注册令牌", permission: "GET /api/enrollment-tokens" },
+      },
+      {
+        path: "policies",
+        name: "policies",
+        component: () => import("@/modules/policy/views/PoliciesView.vue"),
+        meta: { title: "策略列表", permission: "GET /api/policies" },
+      },
+      {
+        path: "policy-conflicts",
+        name: "policy-conflicts",
+        component: () => import("@/modules/policy/views/PolicyConflictsView.vue"),
+        meta: { title: "冲突检测", permission: "GET /api/policy-conflicts" },
       },
       {
         path: "system/admins",

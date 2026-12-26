@@ -60,6 +60,14 @@ class AuditAction(StrEnum):
     DEVICE_GROUP_MEMBER_REMOVE = "DEVICE_GROUP_MEMBER_REMOVE"
     # ---- 003 设备心跳与在线状态（1 项，见 003 spec §5；心跳不逐条审计） ----
     DEVICE_METADATA_CHANGED = "DEVICE_METADATA_CHANGED"
+    # ---- 004 策略管理与冲突检测（7 项，见 004 spec §5） ----
+    POLICY_CREATE = "POLICY_CREATE"
+    POLICY_UPDATE = "POLICY_UPDATE"
+    POLICY_ENABLE = "POLICY_ENABLE"
+    POLICY_DISABLE = "POLICY_DISABLE"
+    POLICY_DELETE = "POLICY_DELETE"
+    POLICY_ASSIGN = "POLICY_ASSIGN"
+    POLICY_UNASSIGN = "POLICY_UNASSIGN"
 
 
 class AuditTargetType(StrEnum):
@@ -72,6 +80,7 @@ class AuditTargetType(StrEnum):
     DEVICE = "DEVICE"
     DEVICE_GROUP = "DEVICE_GROUP"
     ENROLLMENT_TOKEN = "ENROLLMENT_TOKEN"
+    POLICY = "POLICY"
 
 
 class DeviceStatus(StrEnum):
@@ -87,3 +96,18 @@ class EnrollmentTokenStatus(StrEnum):
     EXHAUSTED = "EXHAUSTED"
     EXPIRED = "EXPIRED"
     REVOKED = "REVOKED"
+
+
+class PolicyStatus(StrEnum):
+    """004 策略生命周期：DRAFT → ACTIVE ↔ DISABLED（仅 ACTIVE 参与冲突检测）。"""
+
+    DRAFT = "DRAFT"
+    ACTIVE = "ACTIVE"
+    DISABLED = "DISABLED"
+
+
+class PolicyTargetType(StrEnum):
+    """004 策略分配目标类型（见 004 spec §2.4）。"""
+
+    GROUP = "GROUP"
+    DEVICE = "DEVICE"
