@@ -225,7 +225,29 @@ def test_audit_events_cover_spec_table(
     assert changed.status_code == 200
 
     recorded = {row.action for row in support.load_audits(app)}
-    expected = {action.value for action in AuditAction}
+    # 001 覆盖的 19 个 action；002 新增的 13 个 action 由 test_002_* 覆盖
+    expected = {
+        "AUTH_LOGIN_FAILED",
+        "AUTH_LOGIN_LOCKED",
+        "AUTH_TOTP_FAILED",
+        "AUTH_TOTP_ENROLLED",
+        "AUTH_LOGIN_SUCCESS",
+        "AUTH_PASSWORD_CHANGE",
+        "ADMIN_CREATE",
+        "ADMIN_UPDATE",
+        "ADMIN_ROLE_CHANGE",
+        "ADMIN_ENABLE",
+        "ADMIN_DISABLE",
+        "ADMIN_DELETE",
+        "ADMIN_RESET_PASSWORD",
+        "ADMIN_UNLOCK",
+        "ADMIN_RESET_TOTP",
+        "ROLE_CREATE",
+        "ROLE_UPDATE",
+        "ROLE_DELETE",
+        "ACCESS_DENIED",
+    }
+    assert len(list(AuditAction)) == 32
     assert expected <= recorded, expected - recorded
 
 
@@ -308,5 +330,5 @@ def test_seeded_admin_can_complete_login_flow(tmp_path, rsa_pems):
         token = verified.json()["data"]["accessToken"]
         me = client.get("/api/auth/me", headers=support.auth_header(token)).json()["data"]
         assert me["user"]["role"]["isAdmin"] is True
-        assert len(me["permissions"]) == 15
+        assert len(me["permissions"]) == 25
         assert me["user"]["totpBound"] is True

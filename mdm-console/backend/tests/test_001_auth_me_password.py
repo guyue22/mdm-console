@@ -149,7 +149,7 @@ def test_ac21_me_shape_no_secret(client, base_data, admin_token):
 def test_ac22_me_permissions(client, public_pem, base_data, admin_token):
     admin_me = client.get("/api/auth/me", headers=support.auth_header(admin_token)).json()["data"]
     assert admin_me["permissions"] == list(all_keys())
-    assert len(admin_me["permissions"]) == 15
+    assert len(admin_me["permissions"]) == 25
     assert admin_me["user"]["role"]["isAdmin"] is True
 
     operator_data, _ = support.full_login(client, public_pem, "operator", TEST_PASSWORD)

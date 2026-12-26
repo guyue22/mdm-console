@@ -297,7 +297,8 @@ def phase_login_and_totp(r: Runner) -> dict:
     me = r.me(token)
     md = r.data(me)
     perms = md.get("permissions") or []
-    r.check("/api/auth/me 200 且 permissions 为 15 项", me.status_code == 200 and len(perms) == 15, len(perms))
+    # 002 spec AC-40 把权限目录由 15 扩至 25（设备管理 10 项）；001 原 15 项仍包含在内
+    r.check("/api/auth/me 200 且 permissions 为 25 项（001 15 + 002 设备管理 10）", me.status_code == 200 and len(perms) == 25, len(perms))
     r.check("/me 返回 isAdmin=true 且无敏感字段",
             (md.get("user") or {}).get("role", {}).get("isAdmin") is True
             and all(x not in me.text for x in ("passwordHash", "password_hash", "totpSecret", "totp_secret", "$argon2")),

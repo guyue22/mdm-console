@@ -25,6 +25,25 @@ export const MENU_GROUPS: MenuGroup[] = [
     children: [{ path: "/overview", title: "总览", icon: "House" }],
   },
   {
+    title: "设备管理",
+    icon: "Monitor",
+    children: [
+      { path: "/devices", title: "设备列表", permission: "GET /api/devices", icon: "Cellphone" },
+      {
+        path: "/device-groups",
+        title: "分组管理",
+        permission: "GET /api/device-groups",
+        icon: "FolderOpened",
+      },
+      {
+        path: "/enrollment-tokens",
+        title: "注册令牌",
+        permission: "GET /api/enrollment-tokens",
+        icon: "Ticket",
+      },
+    ],
+  },
+  {
     title: "系统管理",
     icon: "Setting",
     children: [

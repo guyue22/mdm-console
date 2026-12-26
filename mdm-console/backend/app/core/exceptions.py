@@ -55,6 +55,20 @@ MSG_PWD_SAME_AS_OLD = "新密码不得与当前密码相同"
 MSG_UNKNOWN_PERMISSION = "存在未登记的权限键"
 MSG_FIELD_NOT_ALLOWED = "不允许的字段（不接受未声明字段或明文密码）"
 
+# ---- 002 设备注册与分组 ----
+MSG_ENROLLMENT_TOKEN_INVALID = "注册令牌无效或已过期"
+MSG_DEVICE_ID_EXISTS = "设备标识已存在"
+MSG_DEVICE_TOKEN_INVALID = "设备令牌无效或已失效"
+MSG_GROUP_HAS_DEVICES = "该分组下仍有设备，无法删除"
+MSG_DEVICE_RETIRED = "已退役设备不可再启用"
+MSG_DEVICE_NOT_FOUND = "设备不存在"
+MSG_DEVICE_GROUP_NOT_FOUND = "分组不存在"
+MSG_ENROLLMENT_TOKEN_NOT_FOUND = "注册令牌不存在"
+MSG_DEVICE_GROUP_MEMBER_NOT_FOUND = "设备不在该分组中"
+MSG_INVALID_RULE_JSON = "ruleJson 必须为合法 JSON 且不超过 4096 字节"
+MSG_TOKEN_NAME_EXISTS = "注册令牌名称已存在"
+MSG_DEVICE_GROUP_NAME_EXISTS = "分组名称已存在"
+
 
 class AppError(Exception):
     """业务异常：由 main.py 的异常处理器统一转成 `{code, message, data}`。"""

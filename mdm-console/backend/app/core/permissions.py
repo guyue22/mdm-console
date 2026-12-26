@@ -1,4 +1,4 @@
-"""接口权限目录（15 项，2 个模块）：权限键 = `METHOD 路径模板`（见 spec §3.2）。
+"""接口权限目录（25 项，3 个模块）：权限键 = `METHOD 路径模板`（见 001/002 spec §3.2）。
 
 - 受保护端点必须登记在此；路由注册时从常量取键，禁止散落字符串。
 - 公开端点（/api/health、/api/auth/public-key、/api/auth/login、/api/auth/mfa/verify）
@@ -12,6 +12,7 @@ from typing import Any
 
 MODULE_ROLE = "角色与权限"
 MODULE_ADMIN = "管理员管理"
+MODULE_DEVICE = "设备管理"
 
 # ---- 权限键常量（角色与权限 5 项） ----
 P_GET_PERMISSIONS = "GET /api/permissions"
@@ -31,6 +32,18 @@ P_DELETE_ADMIN = "DELETE /api/admins/{id}"
 P_POST_ADMIN_RESET_PASSWORD = "POST /api/admins/{id}/reset-password"
 P_POST_ADMIN_UNLOCK = "POST /api/admins/{id}/unlock"
 P_POST_ADMIN_RESET_TOTP = "POST /api/admins/{id}/reset-totp"
+
+# ---- 权限键常量（设备管理 10 项，见 002 spec §3.2） ----
+P_GET_DEVICES = "GET /api/devices"
+P_PUT_DEVICES = "PUT /api/devices"
+P_DELETE_DEVICES = "DELETE /api/devices"
+P_GET_DEVICE_GROUPS = "GET /api/device-groups"
+P_POST_DEVICE_GROUPS = "POST /api/device-groups"
+P_PUT_DEVICE_GROUPS = "PUT /api/device-groups"
+P_DELETE_DEVICE_GROUPS = "DELETE /api/device-groups"
+P_GET_ENROLLMENT_TOKENS = "GET /api/enrollment-tokens"
+P_POST_ENROLLMENT_TOKENS = "POST /api/enrollment-tokens"
+P_PUT_ENROLLMENT_TOKENS = "PUT /api/enrollment-tokens"
 
 
 @dataclass(frozen=True)
@@ -86,6 +99,45 @@ PERMISSION_CATALOG: tuple[InterfaceDef, ...] = (
         "重置管理员 TOTP 绑定",
         MODULE_ADMIN,
         210,
+    ),
+    InterfaceDef(P_GET_DEVICES, "GET", "/api/devices", "查看设备列表", MODULE_DEVICE, 301),
+    InterfaceDef(P_PUT_DEVICES, "PUT", "/api/devices", "修改设备信息与状态", MODULE_DEVICE, 302),
+    InterfaceDef(P_DELETE_DEVICES, "DELETE", "/api/devices", "删除设备", MODULE_DEVICE, 303),
+    InterfaceDef(
+        P_GET_DEVICE_GROUPS, "GET", "/api/device-groups", "查看设备分组列表", MODULE_DEVICE, 304
+    ),
+    InterfaceDef(
+        P_POST_DEVICE_GROUPS, "POST", "/api/device-groups", "新建设备分组", MODULE_DEVICE, 305
+    ),
+    InterfaceDef(
+        P_PUT_DEVICE_GROUPS, "PUT", "/api/device-groups", "修改设备分组与成员", MODULE_DEVICE, 306
+    ),
+    InterfaceDef(
+        P_DELETE_DEVICE_GROUPS, "DELETE", "/api/device-groups", "删除设备分组", MODULE_DEVICE, 307
+    ),
+    InterfaceDef(
+        P_GET_ENROLLMENT_TOKENS,
+        "GET",
+        "/api/enrollment-tokens",
+        "查看注册令牌列表",
+        MODULE_DEVICE,
+        308,
+    ),
+    InterfaceDef(
+        P_POST_ENROLLMENT_TOKENS,
+        "POST",
+        "/api/enrollment-tokens",
+        "创建注册令牌与模拟注册",
+        MODULE_DEVICE,
+        309,
+    ),
+    InterfaceDef(
+        P_PUT_ENROLLMENT_TOKENS,
+        "PUT",
+        "/api/enrollment-tokens",
+        "吊销注册令牌",
+        MODULE_DEVICE,
+        310,
     ),
 )
 

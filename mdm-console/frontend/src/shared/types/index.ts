@@ -169,3 +169,119 @@ export interface ChangePasswordPayload {
   /** CHANGE_PASSWORD 信封密文（新密码），与前者 nonce 不同 */
   newPasswordCipher: string
 }
+
+// ---------------------------------------------------------------------------
+// 002 设备注册与分组（camelCase 与后端契约一致，不含任何令牌明文/哈希字段）
+// ---------------------------------------------------------------------------
+
+export type DeviceStatus = "ACTIVE" | "DISABLED" | "RETIRED"
+
+export type EnrollmentTokenStatus = "ACTIVE" | "EXHAUSTED" | "EXPIRED" | "REVOKED"
+
+export interface DeviceItem {
+  id: number
+  deviceId: string
+  serial: string | null
+  brand: string | null
+  model: string | null
+  androidVersion: string | null
+  apiLevel: number | null
+  rom: string | null
+  securityPatchLevel: string | null
+  status: DeviceStatus
+  department: string | null
+  owner: string | null
+  location: string | null
+  assetNo: string | null
+  registeredAt: string
+  lastSeenAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DeviceListParams {
+  page: number
+  size: number
+  keyword?: string
+  groupId?: number
+  status?: DeviceStatus
+}
+
+/** PATCH /api/devices/{id}：归属/资产字段与设备基础信息 */
+export interface UpdateDevicePayload {
+  serial?: string | null
+  brand?: string | null
+  model?: string | null
+  department?: string | null
+  owner?: string | null
+  location?: string | null
+  assetNo?: string | null
+}
+
+export interface DeviceGroupItem {
+  id: number
+  name: string
+  description: string | null
+  /** 预留动态规则 JSON，本轮只存不解释 */
+  ruleJson: string | null
+  memberCount: number
+  createdBy: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DeviceGroupPayload {
+  name: string
+  description?: string | null
+  ruleJson?: string | null
+}
+
+export interface GroupMembersPayload {
+  deviceIds: number[]
+}
+
+export interface EnrollmentTokenItem {
+  id: number
+  name: string
+  /** 派生状态：REVOKED > EXHAUSTED > EXPIRED > ACTIVE */
+  status: EnrollmentTokenStatus
+  expiresAt: string
+  maxUses: number
+  usedCount: number
+  revokedAt: string | null
+  /** 预绑分组 ID（列表响应绝不含明文注册令牌或哈希） */
+  groupIds: number[]
+  createdBy: number
+  createdAt: string
+}
+
+export interface CreateEnrollmentTokenPayload {
+  name: string
+  expiresInMinutes: number
+  maxUses: number
+  groupIds?: number[]
+}
+
+/** 仅创建响应一次性返回明文 token；其余字段按后端返回可选 */
+export interface EnrollmentTokenCreateResult extends Partial<EnrollmentTokenItem> {
+  token: string
+}
+
+export interface SimulateRegisterPayload {
+  deviceId?: string
+  brand?: string
+  model?: string
+  androidVersion?: string
+  apiLevel?: number
+  rom?: string
+  securityPatchLevel?: string
+}
+
+/** 注册/模拟注册响应：deviceToken 仅此一次 */
+export interface DeviceRegistrationResult {
+  deviceId: string
+  deviceToken: string
+  groupIds: number[]
+  status: DeviceStatus
+  registeredAt: string
+}

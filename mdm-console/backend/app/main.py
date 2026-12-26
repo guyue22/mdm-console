@@ -33,6 +33,7 @@ from app.db.migrate import run_migrations
 from app.db.seed import seed_all
 from app.db.session import build_engine, build_session_factory
 from app.modules.auth import api as auth_api
+from app.modules.device import api as device_api
 from app.modules.health import api as health_api
 from app.modules.system.api import admins as admins_api
 from app.modules.system.api import permissions as permissions_api
@@ -155,6 +156,9 @@ def create_app(settings: Settings | None = None, run_lifespan: bool = True) -> F
     app.include_router(permissions_api.router)
     app.include_router(roles_api.router)
     app.include_router(admins_api.router)
+    app.include_router(device_api.device_portal_router)
+    for router in device_api.management_routers:
+        app.include_router(router)
     return app
 
 

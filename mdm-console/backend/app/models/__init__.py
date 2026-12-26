@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 模型：Role / RolePermission / AdminUser / AuditLog（见 spec §7）。
+"""SQLAlchemy 2.0 模型：001 认证/RBAC + 002 设备注册与分组（见各 spec 数据模型章）。
 
 约定：时间列一律 naive UTC，由应用写入（clock.now()），不用数据库方言函数。
 """
@@ -15,17 +15,24 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.models.enums import AdminStatus
+from app.models.enums import AdminStatus, DeviceStatus
 
 __all__ = [
     "AdminStatus",
     "AdminUser",
     "AuditLog",
     "Base",
+    "Device",
+    "DeviceGroup",
+    "DeviceGroupMember",
+    "DeviceStatus",
+    "EnrollmentToken",
+    "EnrollmentTokenGroup",
     "Role",
     "RolePermission",
 ]
@@ -118,3 +125,119 @@ class AuditLog(Base):
     detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class EnrollmentToken(Base):
+    """注册令牌：只存 sha256(明文)，明文仅创建响应返回一次（见 002 spec §2.1）。"""
+
+    __tablename__ = "enrollment_token"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_enrollment_token_name"),
+        UniqueConstraint("token_hash", name="uq_enrollment_token_token_hash"),
+        Index("ix_enrollment_token_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    max_uses: Mapped[int] = mapped_column(Integer, nullable=False)
+    used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_user.id", name="fk_enrollment_token_created_by"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class DeviceGroup(Base):
+    """设备分组：rule_json 仅保存合法 JSON，本轮只存不解释（见 002 spec §2.2）。"""
+
+    __tablename__ = "device_group"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_device_group_name"),
+        Index("ix_device_group_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    rule_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("admin_user.id", name="fk_device_group_created_by"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class Device(Base):
+    """设备主数据：只存 sha256(deviceToken)，last_seen_at 由 003 写入（见 002 spec §2.3）。"""
+
+    __tablename__ = "device"
+    __table_args__ = (
+        UniqueConstraint("device_id", name="uq_device_device_id"),
+        UniqueConstraint("device_token_hash", name="uq_device_device_token_hash"),
+        Index("ix_device_status", "status"),
+        Index("ix_device_registered_at", "registered_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    device_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    serial: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    brand: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    android_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    api_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rom: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    security_patch_level: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=DeviceStatus.ACTIVE)
+    department: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    asset_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    registered_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class EnrollmentTokenGroup(Base):
+    """注册令牌 ↔ 预绑分组（复合主键）。"""
+
+    __tablename__ = "enrollment_token_group"
+    __table_args__ = ()
+
+    token_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey(
+            "enrollment_token.id", ondelete="CASCADE", name="fk_enrollment_token_group_token_id"
+        ),
+        primary_key=True,
+    )
+    group_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey(
+            "device_group.id", ondelete="CASCADE", name="fk_enrollment_token_group_group_id"
+        ),
+        primary_key=True,
+    )
+
+
+class DeviceGroupMember(Base):
+    """设备 ↔ 分组多对多成员（复合主键）。"""
+
+    __tablename__ = "device_group_member"
+    __table_args__ = (Index("ix_device_group_member_group_id", "group_id"),)
+
+    device_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("device.id", ondelete="CASCADE", name="fk_device_group_member_device_id"),
+        primary_key=True,
+    )
+    group_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("device_group.id", ondelete="CASCADE", name="fk_device_group_member_group_id"),
+        primary_key=True,
+    )
+    joined_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
