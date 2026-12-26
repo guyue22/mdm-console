@@ -62,9 +62,9 @@ def test_ac35_permissions_catalog(client, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-36 新增角色
+# AC-37 新增角色
 # --------------------------------------------------------------------------- #
-def test_ac36_create_role(client, app, base_data, admin_token):
+def test_ac37_create_role(client, app, base_data, admin_token):
     resp = client.post(
         "/api/roles",
         json={
@@ -113,9 +113,9 @@ def test_ac36_create_role(client, app, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-37 角色列表：管理员角色返回全部 15 项；memberCount 正确
+# AC-36 角色列表：管理员角色返回全部 15 项；memberCount 正确
 # --------------------------------------------------------------------------- #
-def test_ac37_list_roles(client, base_data, admin_token):
+def test_ac36_list_roles(client, base_data, admin_token):
     resp = client.get("/api/roles", headers=_h(admin_token))
     assert resp.status_code == 200
     roles = resp.json()["data"]
@@ -160,9 +160,9 @@ def test_ac38_admin_role_immutable(client, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-39 修改角色：整体替换权限 / 重名 409 / 未知键 422
+# AC-38 修改角色：整体替换权限 / 重名 409 / 未知键 422
 # --------------------------------------------------------------------------- #
-def test_ac39_update_role(client, app, base_data, admin_token):
+def test_ac38_update_role(client, app, base_data, admin_token):
     operator_role_id = int(base_data["operator_role_id"])
     resp = client.put(
         f"/api/roles/{operator_role_id}",
@@ -202,9 +202,9 @@ def test_ac39_update_role(client, app, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-40 删除角色：内置 1006 / 有成员 1006 / 正常删除
+# AC-39 删除角色：内置 1006 / 有成员 1006 / 正常删除
 # --------------------------------------------------------------------------- #
-def test_ac40_delete_role(client, base_data, admin_token):
+def test_ac39_delete_role(client, base_data, admin_token):
     builtin = client.delete(
         f"/api/roles/{int(base_data['default_role_id'])}", headers=_h(admin_token)
     )
@@ -237,9 +237,9 @@ def test_ac40_delete_role(client, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-41 默认角色可改（is_default 保留）
+# AC-40 默认角色可改（is_default 保留）
 # --------------------------------------------------------------------------- #
-def test_ac41_default_role_editable(client, app, public_pem, base_data, admin_token):
+def test_ac40_default_role_editable(client, app, public_pem, base_data, admin_token):
     default_role_id = int(base_data["default_role_id"])
     resp = client.put(
         f"/api/roles/{default_role_id}",
@@ -305,3 +305,24 @@ def test_roles_require_permission(client, base_data, admin_token):
     )
     assert user_id is not None
     assert client.get("/api/roles", headers=_h(admin_token)).status_code == 200
+
+
+# --------------------------------------------------------------------------- #
+# AC-41 管理员全权限：is_admin=1 角色不依赖 role_permission 行即放行全部受保护接口
+# --------------------------------------------------------------------------- #
+def test_ac41_admin_role_all_permissions(client, app, public_pem, base_data):
+    uid = support.create_admin(
+        app,
+        username="admin-role-user",
+        password=TEST_PASSWORD,
+        role_id=int(base_data["admin_role_id"]),
+    )
+    data, _ = support.full_login(client, public_pem, "admin-role-user", TEST_PASSWORD)
+    token = data["accessToken"]
+    me = client.get("/api/auth/me", headers=_h(token)).json()["data"]
+    assert me["user"]["id"] == uid
+    assert me["user"]["role"]["isAdmin"] is True
+    assert me["permissions"] == list(all_keys())
+    assert client.get("/api/roles", headers=_h(token)).status_code == 200
+    assert client.get("/api/admins", headers=_h(token)).status_code == 200
+    assert client.get("/api/permissions", headers=_h(token)).status_code == 200

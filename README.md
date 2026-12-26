@@ -2,7 +2,7 @@
 
 > 面向外包投递的 **MDM（Mobile Device Management）管理后台**可运行 Demo：Python FastAPI 后端 + Vue 3 管理台，本地单机即可跑通「登录 → 双因素绑定 → 动态角色授权 → 账号管理 → 审计落库」全链路。
 
-**阶段**：`Phase 1 · 001 认证与角色权限 已完成` ｜ **后端**：`pytest 71 passed` · `ruff 0 error` · AC-01~AC-54 全覆盖 · 独立 E2E 100/100 断言 ｜ **前端**：`type-check` / `build` 通过 · 前后端联调清单 8/8 通过
+**阶段**：`Phase 1 · 001 认证与角色权限 + 012 导航分组与模块化 已完成` ｜ **后端**：`pytest 76 passed` · `ruff 0 error` · AC-01~AC-54 全覆盖 · 独立 E2E 100/100 断言 ｜ **前端**：`type-check` / `build` 通过 · 012 浏览器独立验收 24/24 通过
 **技术栈**：`Python 3.13` ｜ `FastAPI` ｜ `SQLAlchemy 2.0` ｜ `SQLite / PostgreSQL` ｜ `Vue 3` ｜ `TypeScript strict` ｜ `Vite` ｜ `Element Plus`
 
 **一览**：[项目定位](#这个项目是什么) · [亮点](#亮点专业度) · [快速开始](#快速开始) · [演示导览](#演示导览3-分钟) · [已实现](#已实现001-认证与角色权限) · [后续规划](#未实现--后续规划) · [文档导航](#文档导航)
@@ -21,7 +21,7 @@
 | 前端 | Vue 3（`<script setup>`）· TypeScript `strict` · Vite 6 · Element Plus · Pinia · Vue Router 4 · Axios | 端口 5173，`/api` 代理到 `127.0.0.1:8000` |
 | 安全原语 | PyJWT（HS256）· argon2-cffi（Argon2id）· cryptography（RSA-OAEP / AES-256-GCM）· pyotp | 前端用浏览器原生 Web Crypto，不引入第三方加密库 |
 | 数据库 | SQLite 单文件 `backend/mdm.db`（默认）· PostgreSQL（仅改连接串） | 时间统一 UTC；不依赖数据库方言函数 |
-| 测试 | pytest（71 项：67 基础 + 4 独立补测）· 独立 E2E 脚本（100 项断言）· ruff（lint）· vue-tsc（类型检查） | 每条 AC 对应自动化用例 |
+| 测试 | pytest（76 项：67 基础 + 4 独立补测 + 5 编号对齐补测）· 独立 E2E 脚本（100 项断言）· 浏览器验收 24 项 · ruff（lint）· vue-tsc（类型检查） | 每条 AC 对应自动化用例 |
 
 ---
 
@@ -35,7 +35,7 @@
 5. **密码传输全程密文**：浏览器 RSA-2048 OAEP(SHA-256) 信封加密 JSON `{purpose, password, ts, nonce}`；服务端校验 `purpose` 逐接口匹配、`ts` ±120 秒、`nonce` 一次性（TTL 10 分钟）；失败统一 400/`1007` 且**不计登录失败次数**。
 6. **拒绝明文密码字段**：提交密码的 4 个接口请求模型 `extra="forbid"`，出现 `password` 等明文字段直接 422/`1001`；抓包可见登录/新增/重置/改密请求体只有 `credential` / `passwordCipher` / `newPasswordCipher` / `currentPasswordCipher`。
 7. **统一契约 + 审计埋点**：错误码 `0 / 1001~1007 / 5000` 可机读；核心写操作与安全事件（登录成败、越权拒绝、角色/账号变更）写 `audit_log`，**独立会话**写入不随业务回滚丢失，`detail` 不落敏感信息。
-8. **质量可验证**：后端 71 项 pytest 覆盖 AC-01~AC-54（含伪造、过期、重放、purpose 错配、明文字段拒绝等负向用例）；另有一份不依赖测试内部 helper 的独立 E2E 脚本（`scripts/e2e_001_smoke.py`，自建 RSA 信封与 TOTP、自起真实服务与临时库，100 项断言全过，含存储密文核对与审计 19 个 action 触发）；前端 type-check / build 通过，真实浏览器完成 8 项联调。
+8. **质量可验证**：后端 76 项 pytest 覆盖 AC-01~AC-54（含伪造、过期、重放、purpose 错配、明文字段拒绝等负向用例）；另有一份不依赖测试内部 helper 的独立 E2E 脚本（`scripts/e2e_001_smoke.py`，自建 RSA 信封与 TOTP、自起真实服务与临时库，100 项断言全过，含存储密文核对与审计 19 个 action 触发）；前端 type-check / build 通过，真实浏览器完成 001 的 8 项联调与 012 的 24 项独立验收。
 
 ---
 
@@ -113,20 +113,20 @@ cd mdm-console/backend && pytest && ruff check .
 cd mdm-console/frontend && npm run type-check && npm run build
 ```
 
-当前结果：`pytest` 71 passed（AC-01~AC-54 全绿）、`ruff check` 0 错、`type-check` 0 错、`build` 成功、独立 E2E 100/100 PASS。
+当前结果：`pytest` 76 passed（AC-01~AC-54 全绿）、`ruff check` 0 错、`type-check` 0 错、`build` 成功、独立 E2E 100/100 PASS、012 浏览器验收 24/24 PASS。
 验证记录：[`mdm-console/docs/verification/001-auth-rbac.md`](./mdm-console/docs/verification/001-auth-rbac.md)（测试命令与通过数、AC 覆盖表、独立 E2E 100 项断言、存储核对、页面实测记录）。
 
 ---
 
 ## 演示导览（3 分钟）
 
-1. **登录**：`http://localhost:5173` 用 `admin / Admin@12345` 登录 → 首次强制绑定 TOTP（扫码或手动密钥 + 6 位码）→ 进入「总览」。
-2. **看权限底座**：左侧菜单「账号管理」「角色管理」可用；「角色管理」里能看到「管理员」（内置、不可改、拥有全部接口权限）与「默认角色」（内置、初始 0 权限、可改）。
+1. **登录**：`http://localhost:5173` 用 `admin / Admin@12345` 登录 → 首次强制绑定 TOTP（扫码或手动密钥 + 6 位码）→ 进入「工作台 → 总览」（`/overview`）。
+2. **看权限底座**：左侧一级菜单「工作台 / 系统管理 / 个人中心」；「系统管理」下「账号管理」（`/system/admins`）与「角色管理」（`/system/roles`）可用；「角色管理」里能看到「管理员」（内置、不可改、拥有全部接口权限）与「默认角色」（内置、初始 0 权限、可改）。
 3. **改权限**：给「默认角色」勾选 `GET /api/admins`（可先只勾这一个）并保存。
-4. **建账号**：「账号管理 → 新增」，角色留空（自动绑定默认角色），提交密码时抓包可见请求体只有 `passwordCipher`。
-5. **验证即时生效**：用新账号登录并绑定 TOTP → 左侧只出现「总览」「账号管理」，没有「角色管理」；地址栏直接访问 `/roles` 会被路由守卫拦回 `/overview` 并提示「无权限」（后端同样会 403/`1003` 并写审计 `ACCESS_DENIED`）。
-6. **验证收回**：用 admin 取消该角色的 `GET /api/admins` → 新账号刷新页面，「账号管理」菜单消失。
-7. **验证吊销**：任一账号「账户设置 → 修改密码」成功后强制回到登录页，旧 access token 立即失效（`auth_version` 递增）；账号管理里可重置密码 / 解锁 / 重置 TOTP / 禁用 / 删除。
+4. **建账号**：「系统管理 → 账号管理 → 新增」，角色留空（自动绑定默认角色），提交密码时抓包可见请求体只有 `passwordCipher`。
+5. **验证即时生效**：用新账号登录并绑定 TOTP → 「系统管理」下只显示「账号管理」，没有「角色管理」；地址栏直接访问 `/system/roles` 会被路由守卫拦回 `/overview` 并提示「无权限」（后端同样会 403/`1003` 并写审计 `ACCESS_DENIED`）。
+6. **验证收回**：用 admin 取消该角色的 `GET /api/admins` → 新账号刷新页面，「系统管理」分组自动隐藏。
+7. **验证吊销**：任一账号进入「个人中心 → 账号安全」（`/profile/security`）修改密码，成功后强制回到登录页，旧 access token 立即失效（`auth_version` 递增）；账号管理里可重置密码 / 解锁 / 重置 TOTP / 禁用 / 删除。
 
 ---
 
@@ -141,7 +141,7 @@ cd mdm-console/frontend && npm run type-check && npm run build
 | 改密 | 本人改密（双信封：当前密码 + 新密码，各自独立 nonce）；成功后 `auth_version+1` 吊销旧 token | AC-18~AC-20 |
 | 审计埋点 | 登录成败、TOTP 绑定/失败、改密、账号/角色增删改、重置/解锁、越权拒绝等事件落 `audit_log`（独立会话）；`detail` 不含敏感信息 | 分散在 AC-04 / AC-07 / AC-11 / AC-20 / AC-24~AC-33 等 |
 | 锁定与防枚举 | 连续 5 次失败锁定 15 分钟（期间正确密码也返回同一文案）；不存在用户走 dummy Argon2id 校验 | AC-02~AC-07、AC-52 |
-| 前端 | 登录/绑定 TOTP 页、总览、账号管理、角色管理、改密对话框；按权限渲染菜单 + 路由守卫；401 清态回登录；`1007` 自动重取公钥重试 | AC-55~AC-64 |
+| 前端 | 登录/绑定 TOTP 页、工作台总览、账号管理（`/system/admins`）、角色管理（`/system/roles`）、个人中心账号安全（`/profile/security`）与改密对话框；配置驱动的一级菜单分组按权限显隐 + 路由守卫；401 清态回登录；`1007` 自动重取公钥重试 | AC-55~AC-64、012 AC-01~AC-08 |
 
 接口契约见 [`specs/001-auth-rbac/spec.md`](./mdm-console/specs/001-auth-rbac/spec.md) §8（公开 4 个端点 + 基础 2 个 + 受保护 15 个权限键）。
 
@@ -205,33 +205,39 @@ mdm-console/
 ├── specs/                              # SDD 文档
 │   ├── 000-constitution.md             # 项目宪法（技术栈、API 约定、SDD 流程、路线图）
 │   ├── backlog.md                      # 待改进优化点清单（A~G + H 组）
-│   └── 001-auth-rbac/{spec,plan,tasks}.md
+│   ├── 001-auth-rbac/{spec,plan,tasks}.md
+│   └── 012-navigation-modularity/{spec,plan,tasks}.md
 ├── docs/                               # 需求分析、盲区补充、开发规范、用例、验证记录（verification/）
 ├── backend/                            # Python 3.13 + FastAPI
 │   ├── app/
 │   │   ├── main.py                     # 应用装配：路由、异常处理器、lifespan（迁移→种子）
 │   │   ├── audit.py                    # 审计写入（独立会话）
-│   │   ├── api/                        # auth.py admins.py roles.py permissions.py health.py
-│   │   ├── core/                       # config crypto security deps permissions exceptions response clock constants
+│   │   ├── core/                       # 共享基础设施：config crypto security deps permissions exceptions response clock constants api_model
 │   │   ├── db/                         # session.py migrate.py seed.py
 │   │   ├── models/                     # __init__.py（Role/RolePermission/AdminUser/AuditLog）+ enums.py
-│   │   ├── schemas/                    # auth admin role common
-│   │   └── services/                   # auth_service admin_service role_service password_policy
+│   │   └── modules/                    # 按业务域分包
+│   │       ├── auth/                   # api.py schemas.py service.py password_policy.py
+│   │       ├── system/                 # api/{admins,roles,permissions}.py + schemas/ + services/
+│   │       └── health/api.py
 │   ├── alembic/ + alembic.ini          # 迁移（revision: 0001_init_auth_rbac）
-│   ├── tests/                          # 8 个 test_*.py（71 项）+ conftest.py support.py
+│   ├── tests/                          # 8 个 test_*.py（76 项）+ conftest.py support.py
 │   ├── pyproject.toml                  # 依赖与 pytest / ruff 配置
 │   └── .env.example                    # 环境变量样例（复制为 .env）
 ├── scripts/                            # 独立验收脚本（e2e_001_smoke.py：黑盒 E2E，不依赖 tests/ 内部 helper）
 └── frontend/                           # Vue 3 + TS strict + Vite
     ├── src/
-    │   ├── api/                        # http.ts（拦截器）auth.ts admins.ts roles.ts permissions.ts
+    │   ├── router/
+    │   │   ├── index.ts                # 路由表 + 守卫（仅新路径 /system/*、/profile/*）
+    │   │   └── menus.ts                # 一级菜单配置（工作台/系统管理/个人中心）
+    │   ├── layouts/AppLayout.vue       # 按 menus.ts 渲染分组菜单 + 顶栏
+    │   ├── modules/                    # 按业务域分包
+    │   │   ├── auth/                   # api.ts + views/LoginView + components/ChangePasswordDialog + composables/
+    │   │   ├── overview/views/         # OverviewView.vue
+    │   │   ├── system/                 # api/ + views/{AdminsView,RolesView} + components/PermissionTree
+    │   │   └── profile/views/          # ProfileSecurityView.vue（账号安全）
+    │   ├── shared/                     # 跨模块共享：http.ts、crypto.ts、format.ts、validators.ts、types/
     │   ├── stores/auth.ts              # 认证状态（仅 token 持久化）
-    │   ├── router/index.ts             # 路由表 + 守卫（登录态 / 权限键）
-    │   ├── layouts/AppLayout.vue       # 侧边菜单（按权限）+ 顶栏
-    │   ├── views/                      # LoginView / OverviewView / AdminsView / RolesView
-    │   ├── components/                 # ChangePasswordDialog.vue / PermissionTree.vue
-    │   ├── utils/                      # crypto.ts（Web Crypto 信封）format.ts validators.ts
-    │   └── types/ assets/              # 类型声明、全局样式
+    │   └── assets/styles/main.css      # 全局样式
     ├── vite.config.ts                  # 端口 5173，proxy /api → http://127.0.0.1:8000
     └── package.json                    # scripts: dev / build / type-check / preview
 ```
@@ -252,7 +258,11 @@ mdm-console/
 | [`mdm-console/docs/requirements-gaps-qa.md`](./mdm-console/docs/requirements-gaps-qa.md) | 测试/兼容/补丁核验/回归视角的隐性需求（G-01~G-15） |
 | [`mdm-console/docs/requirements-gaps-devops.md`](./mdm-console/docs/requirements-gaps-devops.md) | 部署/运维/交付/协作/报价结构视角的隐性需求（15 条 + 提问清单 + 报价写法） |
 | [`mdm-console/docs/development-standards.md`](./mdm-console/docs/development-standards.md) | 开发规范：分层职责、Pydantic/异常/安全红线、迁移、测试命名、前端加密红线、Git 与评审清单 |
-| [`mdm-console/docs/verification/001-auth-rbac.md`](./mdm-console/docs/verification/001-auth-rbac.md) | **001 验证记录**：测试命令与通过数、AC 覆盖表、独立 E2E 100 项断言、存储与密钥核对、页面实测与抓包记录、未覆盖项、结论 |
+| [`mdm-console/specs/012-navigation-modularity/spec.md`](./mdm-console/specs/012-navigation-modularity/spec.md) | 012 规格（Approved）：一级菜单分组、新路由口径、前后端按业务域分包、AC-01~AC-12、DoD |
+| [`mdm-console/specs/012-navigation-modularity/plan.md`](./mdm-console/specs/012-navigation-modularity/plan.md) | 012 技术方案：文件移动表、菜单配置、路由与账号安全页设计、AC 覆盖矩阵 |
+| [`mdm-console/specs/012-navigation-modularity/tasks.md`](./mdm-console/specs/012-navigation-modularity/tasks.md) | 012 任务清单（T01~T09） |
+| [`mdm-console/docs/verification/001-auth-rbac.md`](./mdm-console/docs/verification/001-auth-rbac.md) | **001 验证记录**：测试命令与通过数、AC 覆盖表、独立 E2E 100 项断言、存储与密钥核对、页面实测与抓包记录、未覆盖项、结论（末尾含 012 轮次追溯补记） |
+| [`mdm-console/docs/verification/012-navigation-modularity.md`](./mdm-console/docs/verification/012-navigation-modularity.md) | **012 验证记录**：菜单分组与新路由实测、前后端分包门禁、AC-01~AC-12 覆盖表、浏览器 24 项断言与 1007 公钥轮换重试、DoD 结论 |
 | [`mdm-console/docs/test-cases.md`](./mdm-console/docs/test-cases.md) | 测试用例清单（内部口径：冒烟集、回归触发矩阵、负向边界） |
 | [`mdm-console/docs/api-decisions.md`](./mdm-console/docs/api-decisions.md) | 内部接口口径决议（内部文件，不对外投递） |
 

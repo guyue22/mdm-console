@@ -12,11 +12,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import admins as admins_api
-from app.api import auth as auth_api
-from app.api import health as health_api
-from app.api import permissions as permissions_api
-from app.api import roles as roles_api
 from app.core.config import Settings, get_settings
 from app.core.crypto import build_app_crypto
 from app.core.exceptions import (
@@ -37,6 +32,11 @@ from app.core.response import error_body
 from app.db.migrate import run_migrations
 from app.db.seed import seed_all
 from app.db.session import build_engine, build_session_factory
+from app.modules.auth import api as auth_api
+from app.modules.health import api as health_api
+from app.modules.system.api import admins as admins_api
+from app.modules.system.api import permissions as permissions_api
+from app.modules.system.api import roles as roles_api
 
 logger = logging.getLogger(__name__)
 

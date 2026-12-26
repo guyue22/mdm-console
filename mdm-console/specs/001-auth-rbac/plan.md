@@ -136,19 +136,67 @@ frontend/
 
 ## 5. AC 覆盖矩阵（测试归属）
 
-| AC | 测试文件 | 用例名模式 | 类型 |
+> 函数名按 `specs/001-auth-rbac/spec.md` 的 AC 编号逐条对齐（已按 QA 验收 P1 修正管理员段、角色段 AC-36/37、AC-46/49、AC-52/53 错位）；`pytest --collect-only -q` 可自动核对 54 条后端 AC 无遗漏、无重号。
+
+| AC | 测试文件 | 用例函数名 | 类型 |
 |---|---|---|---|
-| AC-01~AC-08 | test_001_auth_login.py | `test_ac01_login_totp_required` … | 接口 |
-| AC-09~AC-12 | test_001_auth_login.py / mfa | `test_ac09_login_totp_setup` … | 接口 |
-| AC-13~AC-17 | test_001_auth_mfa.py | `test_ac13_mfa_token_expired` … | 接口 |
-| AC-18~AC-20 | test_001_auth_me_password.py | `test_ac18_change_password_wrong_current` … | 接口 |
-| AC-21~AC-22 | test_001_auth_me_password.py | `test_ac21_me_shape_no_secret` … | 接口 |
-| AC-23~AC-34 | test_001_admins.py | `test_ac23_list_admins` … `test_ac34_unauthorized_cases` | 接口 |
-| AC-35~AC-42 | test_001_roles.py | `test_ac35_permissions_catalog` … `test_ac42_default_role_when_role_omitted` | 接口 |
-| AC-43~AC-54 | test_001_crypto_unit.py + login/admins/password 文件 | `test_ac43_public_key_endpoint` … `test_ac54_keys_from_env` | 单元+接口 |
+| AC-01 | `test_001_auth_login.py` | `test_ac01_login_after_bind_returns_totp_required`, `test_ac01_login_totp_required` | 接口/单元 |
+| AC-02 | `test_001_auth_login.py` | `test_ac02_login_wrong_password` | 接口/单元 |
+| AC-03 | `test_001_auth_login.py` | `test_ac03_login_unknown_username` | 接口/单元 |
+| AC-04 | `test_001_auth_login.py` | `test_ac04_login_lockout_after_five_failures` | 接口/单元 |
+| AC-05 | `test_001_auth_login.py` | `test_ac05_login_locked_ignores_correct_password` | 接口/单元 |
+| AC-06 | `test_001_auth_login.py` | `test_ac06_login_lock_expires_and_resets_counter` | 接口/单元 |
+| AC-07 | `test_001_auth_login.py` | `test_ac07_login_disabled_account` | 接口/单元 |
+| AC-08 | `test_001_auth_mfa.py` | `test_ac08_mfa_verify_success` | 接口/单元 |
+| AC-09 | `test_001_auth_login.py` | `test_ac09_login_totp_setup` | 接口/单元 |
+| AC-10 | `test_001_auth_login.py` | `test_ac10_otpauth_uri_format` | 接口/单元 |
+| AC-11 | `test_001_auth_mfa.py` | `test_ac11_mfa_setup_binds_totp` | 接口/单元 |
+| AC-12 | `test_001_auth_mfa.py` | `test_ac12_mfa_setup_wrong_code`（含 P2-4 非 6 位 code → 422/1001 口径断言） | 接口/单元 |
+| AC-13 | `test_001_auth_mfa.py` | `test_ac13_mfa_token_expired` | 接口/单元 |
+| AC-14 | `test_001_auth_mfa.py` | `test_ac14_mfa_token_single_use` | 接口/单元 |
+| AC-15 | `test_001_auth_mfa.py` | `test_ac15_mfa_token_burned_after_five_wrong_codes` | 接口/单元 |
+| AC-16 | `test_001_auth_mfa.py` | `test_ac16_totp_step_replay_rejected` | 接口/单元 |
+| AC-17 | `test_001_auth_mfa.py` | `test_ac17_scope_separation`（含 P2-5 文案断言） | 接口/单元 |
+| AC-18 | `test_001_auth_me_password.py` | `test_ac18_change_password_wrong_current` | 接口/单元 |
+| AC-19 | `test_001_auth_me_password.py` | `test_ac19_change_password_rule_violations` | 接口/单元 |
+| AC-20 | `test_001_auth_me_password.py` | `test_ac20_change_password_success` | 接口/单元 |
+| AC-21 | `test_001_auth_me_password.py` | `test_ac21_me_shape_no_secret` | 接口/单元 |
+| AC-22 | `test_001_auth_me_password.py` | `test_ac22_me_permissions` | 接口/单元 |
+| AC-23 | `test_001_admins.py`, `test_001_qa_extra.py` | `test_ac23_list_admins_pagination_validation`, `test_ac23_list_admins_paging_and_keyword_edges`, `test_ac23_list_admins` | 接口/单元 |
+| AC-24 | `test_001_admins.py` | `test_ac24_create_admin` | 接口/单元 |
+| AC-25 | `test_001_admins.py` | `test_ac25_update_admin_display_name` | 接口/单元 |
+| AC-26 | `test_001_admins.py` | `test_ac26_change_admin_role` | 接口/单元 |
+| AC-27 | `test_001_admins.py` | `test_ac27_disable_admin` | 接口/单元 |
+| AC-28 | `test_001_admins.py` | `test_ac28_enable_admin_idempotent` | 接口/单元 |
+| AC-29 | `test_001_admins.py` | `test_ac29_delete_admin` | 接口/单元 |
+| AC-30 | `test_001_admins.py` | `test_ac30_reset_password` | 接口/单元 |
+| AC-31 | `test_001_admins.py` | `test_ac31_unlock_admin` | 接口/单元 |
+| AC-32 | `test_001_admins.py` | `test_ac32_reset_totp` | 接口/单元 |
+| AC-33 | `test_001_admins.py` | `test_ac33_access_denied_audit` | 接口/单元 |
+| AC-34 | `test_001_qa_extra.py`, `test_001_admins.py` | `test_ac34_disabled_account_rejected_after_disable`, `test_ac34_unauthorized_cases` | 接口/单元 |
+| AC-35 | `test_001_roles.py` | `test_ac35_permissions_catalog` | 接口/单元 |
+| AC-36 | `test_001_roles.py` | `test_ac36_list_roles` | 接口/单元 |
+| AC-37 | `test_001_roles.py` | `test_ac37_create_role` | 接口/单元 |
+| AC-38 | `test_001_roles.py` | `test_ac38_admin_role_immutable`, `test_ac38_update_role` | 接口/单元 |
+| AC-39 | `test_001_roles.py` | `test_ac39_delete_role` | 接口/单元 |
+| AC-40 | `test_001_roles.py` | `test_ac40_default_role_editable` | 接口/单元 |
+| AC-41 | `test_001_roles.py` | `test_ac41_admin_role_all_permissions` | 接口/单元 |
+| AC-42 | `test_001_roles.py` | `test_ac42_default_role_when_role_omitted` | 接口/单元 |
+| AC-43 | `test_001_crypto_unit.py` | `test_ac43_public_key_endpoint` | 接口/单元 |
+| AC-44 | `test_001_crypto_unit.py` | `test_ac44_valid_envelope_roundtrip` | 接口/单元 |
+| AC-45 | `test_001_crypto_unit.py`, `test_001_auth_login.py` | `test_ac45_envelope_invalid_branches_raise_1007`, `test_ac45_invalid_credential_no_failure_count`, `test_ac45_login_invalid_envelope_returns_1007`, `test_ac45_oversized_cipher_rejected` | 接口/单元 |
+| AC-46 | `test_001_auth_login.py` | `test_ac46_ts_skew_rejected` | 接口/单元 |
+| AC-47 | `test_001_auth_login.py`, `test_001_crypto_unit.py` | `test_ac47_nonce_consumed_even_on_wrong_password`, `test_ac47_nonce_replay_rejected`, `test_ac47_nonce_store_ttl_and_capacity` | 接口/单元 |
+| AC-48 | `test_001_qa_extra.py`, `test_001_auth_login.py` | `test_ac48_missing_cipher_fields_rejected`, `test_ac48_plaintext_password_fields_rejected` | 接口/单元 |
+| AC-49 | `test_001_auth_login.py` | `test_ac49_purpose_mismatch_rejected` | 接口/单元 |
+| AC-50 | `test_001_auth_me_password.py` | `test_ac50_change_password_envelope_purpose_and_nonce` | 接口/单元 |
+| AC-51 | `test_001_crypto_unit.py` | `test_ac51_argon2id_default_params_format` | 接口/单元 |
+| AC-52 | `test_001_qa_extra.py` | `test_ac52_unknown_username_runs_dummy_verify` | 接口/单元 |
+| AC-53 | `test_001_crypto_unit.py` | `test_ac53_totp_secret_encrypted_not_plaintext`, `test_ac53_unreadable_totp_secret_treated_as_unbound` | 接口/单元 |
+| AC-54 | `test_001_crypto_unit.py` | `test_ac54_keys_from_env` | 接口/单元 |
 | AC-55~AC-64 | 前端手工/截图 + DevTools 抓包（验证记录）；能自动化的做 type-check/build | — | 前端 |
 
-> 说明：spec 中 AC 编号在各测试文件中用「函数名 `test_ac<编号>_...`」一一对应，`pytest --collect-only -q` 可自动核对 54 条后端 AC 无遗漏。
+> 说明：spec 中 AC 编号在各测试文件中用「函数名 `test_ac<编号>_...`」一一对应，同名 AC 的多个用例均覆盖同一 AC 的不同分支（按 spec 编号无错位）。
 
 ---
 

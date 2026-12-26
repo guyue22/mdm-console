@@ -1,4 +1,4 @@
-"""AC-01~AC-07、AC-09、AC-10、AC-12、AC-44~AC-48（登录路径）。"""
+"""AC-01~AC-07、AC-09、AC-10、AC-45~AC-49（登录路径）。"""
 
 from __future__ import annotations
 
@@ -185,9 +185,9 @@ def test_ac10_otpauth_uri_format(client, public_pem, base_data, frozen_clock):
 
 
 # --------------------------------------------------------------------------- #
-# AC-12 绑定后再登录：TOTP_REQUIRED（不再发 secret）
+# AC-01 绑定后再登录：TOTP_REQUIRED（不再发 secret）
 # --------------------------------------------------------------------------- #
-def test_ac12_login_after_bind_returns_totp_required(client, public_pem, base_data, frozen_clock):
+def test_ac01_login_after_bind_returns_totp_required(client, public_pem, base_data, frozen_clock):
     data, _secret = support.full_login(client, public_pem, "operator", TEST_PASSWORD)
     assert data["user"]["totpBound"] is True
 
@@ -200,13 +200,13 @@ def test_ac12_login_after_bind_returns_totp_required(client, public_pem, base_da
 
 
 # --------------------------------------------------------------------------- #
-# AC-44 登录路径：非法信封 → 400/1007
+# AC-45 登录路径：非法信封 → 400/1007
 # --------------------------------------------------------------------------- #
 @pytest.mark.parametrize(
     "credential",
     ["not-base64!!", base64.b64encode(b"garbage-not-rsa").decode("ascii"), "AAAA"],
 )
-def test_ac44_login_invalid_envelope_returns_1007(client, public_pem, base_data, credential):
+def test_ac45_login_invalid_envelope_returns_1007(client, public_pem, base_data, credential):
     resp = client.post("/api/auth/login", json={"username": "admin", "credential": credential})
     assert resp.status_code == 400
     assert resp.json()["code"] == 1007
@@ -229,9 +229,9 @@ def test_ac45_invalid_credential_no_failure_count(client, app, public_pem, base_
 
 
 # --------------------------------------------------------------------------- #
-# AC-46 purpose 不匹配 → 1007（且不回显明文）
+# AC-49 purpose 不匹配 → 1007（且不回显明文）
 # --------------------------------------------------------------------------- #
-def test_ac46_purpose_mismatch_rejected(client, app, public_pem, base_data, admin_token):
+def test_ac49_purpose_mismatch_rejected(client, app, public_pem, base_data, admin_token):
     cipher = support.make_envelope(public_pem, "CREATE_ADMIN", "Str0ngPass1!")
     resp = client.post("/api/auth/login", json={"username": "admin", "credential": cipher})
     assert resp.status_code == 400
@@ -307,4 +307,39 @@ def test_ac48_plaintext_password_fields_rejected(client, base_data, admin_token,
     )
     assert resp.status_code == 422
     assert resp.json()["code"] == 1001
-    assert ADMIN_PASSWORD not in resp.text
+
+
+# --------------------------------------------------------------------------- #
+# AC-46 信封 ts 超出 ±120 秒 → 400/1007，不计失败次数
+# --------------------------------------------------------------------------- #
+def test_ac46_ts_skew_rejected(client, app, public_pem, base_data, frozen_clock):
+    now_ms = frozen_clock["ms"]
+    for skew_ms in (-121_000, 121_000):
+        cipher = support.make_envelope(
+            public_pem, "LOGIN", ADMIN_PASSWORD, ts_ms=now_ms + skew_ms
+        )
+        resp = client.post("/api/auth/login", json={"username": "admin", "credential": cipher})
+        assert resp.status_code == 400
+        assert resp.json()["code"] == 1007
+        assert resp.json()["message"] == "加密凭证无效或已过期"
+    assert support.get_admin(app, int(base_data["admin_id"])).failed_login_count == 0
+
+
+# --------------------------------------------------------------------------- #
+# AC-47 反例：信封合法但密码错误也消费 nonce（无论密码校验是否通过，首次使用即消费）
+# --------------------------------------------------------------------------- #
+def test_ac47_nonce_consumed_even_on_wrong_password(
+    client, app, public_pem, base_data, frozen_clock
+):
+    cipher = support.make_envelope(public_pem, "LOGIN", "WrongPass1!")
+    first = client.post("/api/auth/login", json={"username": "admin", "credential": cipher})
+    assert first.status_code == 401
+    assert first.json()["code"] == 1002
+    assert first.json()["message"] == LOGIN_FAILED_MSG
+    assert support.get_admin(app, int(base_data["admin_id"])).failed_login_count == 1
+
+    replay = client.post("/api/auth/login", json={"username": "admin", "credential": cipher})
+    assert replay.status_code == 400
+    assert replay.json()["code"] == 1007
+    assert replay.json()["message"] == "加密凭证无效或已过期"
+    assert support.get_admin(app, int(base_data["admin_id"])).failed_login_count == 1

@@ -1,25 +1,36 @@
 <script setup lang="ts">
 /**
- * 后台骨架：左侧菜单（按权限渲染，见 AC-60/AC-63）+ 顶栏（用户名/角色/改密/退出）。
+ * 后台骨架：左侧分组菜单（由 router/menus.ts 配置驱动，见 012 spec AC-01~AC-03）+ 顶栏。
+ * 密码修改已迁至「个人中心 / 账号安全」页，顶栏下拉仅做跳转。
  */
 import { ElMessage, ElMessageBox } from "element-plus"
-import { computed, ref } from "vue"
+import { computed } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
-import ChangePasswordDialog from "@/components/ChangePasswordDialog.vue"
+import { MENU_GROUPS, type MenuGroup } from "@/router/menus"
 import { useAuthStore } from "@/stores/auth"
-
-const PERM_ADMINS = "GET /api/admins"
-const PERM_ROLES = "GET /api/roles"
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const passwordDialogVisible = ref(false)
+/** 按权限过滤子项并隐藏无任何可见子项的一级分组（AC-02） */
+const visibleGroups = computed<MenuGroup[]>(() =>
+  MENU_GROUPS.map((group) => ({
+    ...group,
+    children: group.children.filter((item) => !item.permission || auth.hasPerm(item.permission)),
+  })).filter((group) => group.children.length > 0),
+)
 
-const canViewAdmins = computed(() => auth.hasPerm(PERM_ADMINS))
-const canViewRoles = computed(() => auth.hasPerm(PERM_ROLES))
+/** 当前路由所属分组 */
+const activeGroupTitle = computed(
+  () =>
+    visibleGroups.value.find((group) => group.children.some((item) => item.path === route.path))
+      ?.title ?? "",
+)
+
+/** Element Plus 仅在初始化时读取 default-openeds，故用 activeGroupTitle 作为 key 触发重新展开（AC-03） */
+const defaultOpeneds = computed(() => (activeGroupTitle.value ? [activeGroupTitle.value] : []))
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title ?? "")
 const displayName = computed(() => auth.user?.displayName || auth.user?.username || "—")
@@ -43,7 +54,7 @@ async function handleLogout(): Promise<void> {
 function handleCommand(command: unknown): void {
   const action = String(command)
   if (action === "password") {
-    passwordDialogVisible.value = true
+    void router.push("/profile/security")
     return
   }
   if (action === "logout") {
@@ -56,10 +67,22 @@ function handleCommand(command: unknown): void {
   <el-container class="layout">
     <el-aside width="208px" class="layout__aside">
       <div class="layout__brand">MDM 管理控制台</div>
-      <el-menu :default-active="activeMenu" router class="layout__menu" background-color="#1f2d3d" text-color="#c0c4cc" active-text-color="#ffffff">
-        <el-menu-item index="/overview">总览</el-menu-item>
-        <el-menu-item v-if="canViewAdmins" index="/admins">账号管理</el-menu-item>
-        <el-menu-item v-if="canViewRoles" index="/roles">角色管理</el-menu-item>
+      <el-menu
+        :key="activeGroupTitle"
+        :default-active="activeMenu"
+        :default-openeds="defaultOpeneds"
+        router
+        class="layout__menu"
+        background-color="#1f2d3d"
+        text-color="#c0c4cc"
+        active-text-color="#ffffff"
+      >
+        <el-sub-menu v-for="group in visibleGroups" :key="group.title" :index="group.title">
+          <template #title>{{ group.title }}</template>
+          <el-menu-item v-for="item in group.children" :key="item.path" :index="item.path">
+            {{ item.title }}
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -86,8 +109,6 @@ function handleCommand(command: unknown): void {
         <router-view />
       </el-main>
     </el-container>
-
-    <ChangePasswordDialog v-model="passwordDialogVisible" />
   </el-container>
 </template>
 

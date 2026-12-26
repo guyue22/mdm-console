@@ -1,4 +1,4 @@
-"""AC-43、AC-44（单元级）、AC-49、AC-51、AC-52、AC-53、AC-54：安全原语与密钥配置。"""
+"""AC-43~AC-45、AC-47、AC-51、AC-53、AC-54：安全原语与密钥配置。"""
 
 from __future__ import annotations
 
@@ -48,9 +48,9 @@ def test_ac43_public_key_endpoint(client):
 
 
 # --------------------------------------------------------------------------- #
-# AC-44 信封校验链（单元级：逐条非法输入 → 1007）
+# AC-45 信封校验链（单元级：逐条非法输入 → 1007）
 # --------------------------------------------------------------------------- #
-def test_ac44_envelope_invalid_branches_raise_1007(app, public_pem, frozen_clock):
+def test_ac45_envelope_invalid_branches_raise_1007(app, public_pem, frozen_clock):
     crypto: AppCrypto = app.state.crypto
     now_ms = frozen_clock["ms"]
 
@@ -117,9 +117,9 @@ def test_ac44_valid_envelope_roundtrip(app, public_pem, frozen_clock):
 
 
 # --------------------------------------------------------------------------- #
-# AC-49 超长密文被拒
+# AC-45 超长密文被拒（信封长度上限）
 # --------------------------------------------------------------------------- #
-def test_ac49_oversized_cipher_rejected(client, app, public_pem, frozen_clock):
+def test_ac45_oversized_cipher_rejected(client, app, public_pem, frozen_clock):
     oversized = base64.b64encode(b"\x00" * 600).decode("ascii")
     assert len(oversized) > 512
     resp = client.post("/api/auth/login", json={"username": "admin", "credential": oversized})
@@ -153,9 +153,9 @@ def test_ac51_argon2id_default_params_format():
 
 
 # --------------------------------------------------------------------------- #
-# AC-52 TOTP 密钥只以 AES-256-GCM 密文落库
+# AC-53 TOTP 密钥只以 AES-256-GCM 密文落库
 # --------------------------------------------------------------------------- #
-def test_ac52_totp_secret_encrypted_not_plaintext(client, app, base_data, public_pem):
+def test_ac53_totp_secret_encrypted_not_plaintext(client, app, base_data, public_pem):
     data, secret = support.full_login(client, public_pem, "operator", TEST_PASSWORD)
     assert data["user"]["totpBound"] is True
 
@@ -237,7 +237,10 @@ def test_ac54_keys_from_env(monkeypatch, tmp_path, rsa_pems):
     assert generated.rsa.key_id != crypto.rsa.key_id
 
 
-def test_ac54_nonce_store_ttl_and_capacity():
+# --------------------------------------------------------------------------- #
+# AC-47 nonce 存储 TTL（10 分钟）与容量淘汰
+# --------------------------------------------------------------------------- #
+def test_ac47_nonce_store_ttl_and_capacity():
     store = NonceStore(ttl_seconds=10, max_items=2)
     assert store.consume("a" * 16, 0) is True
     assert store.consume("a" * 16, 1_000) is False  # 重放

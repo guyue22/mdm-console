@@ -200,3 +200,16 @@
 | 7 | 验收通过后 spec 保持 Approved v3，按 plan → tasks 实施并产出验证记录 | ✅ | 本记录即验证产出 |
 
 **验收结论：001 认证与角色权限，后端与前端均可判「通过」。** 2 条 P1 属文档/测试编号与一条弱用例，不阻塞 demo 交付，建议由 backend 在下一轮顺带处理（P1-1 改名、P1-2 补 1 条用例）；P2-4（6 位码格式错误返 422 还是 401）请主理人拍板后我再补断言。
+
+---
+
+## 后续处理记录（012 轮次，2026-12-26）
+
+> 本节为追溯补记，**不改写上文原验收发现**，保留当时历史判断。由 QA（严过关）在 012 独立验收中复核后端修复结果。
+
+- 原 §7 **P1-1（AC 编号与测试函数名/spec 错位）已修复**：后端按 spec AC 重命名 18 处函数（如 `test_ac24_create_admin`、`test_ac25_update_admin_display_name`、`test_ac26_change_admin_role`、`test_ac27_disable_admin`、`test_ac29_delete_admin`、`test_ac33_access_denied_audit`、`test_ac36_list_roles`、`test_ac37_create_role`、`test_ac38_admin_role_immutable`、`test_ac39_delete_role`、`test_ac40_default_role_editable`、`test_ac41_admin_role_all_permissions`、`test_ac46_ts_skew_rejected`、`test_ac49_purpose_mismatch_rejected`、`test_ac53_totp_secret_encrypted_not_plaintext`、`test_ac12_mfa_setup_wrong_code`、`test_ac01_login_after_bind_returns_totp_required`）；`specs/001-auth-rbac/plan.md` §5 覆盖矩阵已按 spec 编号同步更新。实测 `pytest --collect-only -q` 覆盖 AC-01~AC-54 全 54 个编号、无缺号、无越界编号。
+- 原 §7 **P1-2（AC-47 「密码错也消费 nonce」反例）已修复**：新增 `test_ac47_nonce_consumed_even_on_wrong_password`。
+- 原 §7 **P2-4（6 位码格式错误口径）已定稿并锁定**：`test_ac12_mfa_setup_wrong_code` 内含「code 非 6 位数字 → 422/1001，不按验证码错误处理」断言。
+- 原 §7 **P2-5（test_ac17 scope 文案断言）已补齐**。
+- 最终后端门禁：**`76 passed, 1 warning`（原 71 + 新增 5）、`ruff check .` All checks passed!**；独立 E2E 回归 `scripts/e2e_001_smoke.py --spawn`：**100 PASS / 0 FAIL**，模块化迁移未破坏 001 接口行为。
+

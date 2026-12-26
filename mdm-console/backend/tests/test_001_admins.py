@@ -115,9 +115,9 @@ def test_ac23_list_admins(client, app, public_pem, base_data, admin_token, froze
 
 
 # --------------------------------------------------------------------------- #
-# AC-24 分页参数校验 → 422/1001
+# AC-23 分页参数校验 → 422/1001
 # --------------------------------------------------------------------------- #
-def test_ac24_list_admins_pagination_validation(client, base_data, admin_token):
+def test_ac23_list_admins_pagination_validation(client, base_data, admin_token):
     for params in ({"page": 0}, {"size": 0}, {"size": 101}, {"page": "abc"}):
         resp = client.get("/api/admins", params=params, headers=_h(admin_token))
         assert resp.status_code == 422, params
@@ -126,9 +126,9 @@ def test_ac24_list_admins_pagination_validation(client, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-25 新增管理员
+# AC-24 新增管理员
 # --------------------------------------------------------------------------- #
-def test_ac25_create_admin(client, app, public_pem, base_data, admin_token):
+def test_ac24_create_admin(client, app, public_pem, base_data, admin_token):
     resp = client.post(
         "/api/admins",
         json={
@@ -211,9 +211,9 @@ def test_ac25_create_admin(client, app, public_pem, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-26 修改显示名
+# AC-25 修改显示名
 # --------------------------------------------------------------------------- #
-def test_ac26_update_admin_display_name(client, app, base_data, admin_token):
+def test_ac25_update_admin_display_name(client, app, base_data, admin_token):
     operator_id = int(base_data["operator_id"])
     resp = client.put(
         f"/api/admins/{operator_id}",
@@ -237,9 +237,9 @@ def test_ac26_update_admin_display_name(client, app, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-27 改绑角色：成功 / 即时生效 / 不可改自己 / 最后一个管理员保护
+# AC-26 改绑角色：成功 / 即时生效 / 不可改自己 / 最后一个管理员保护
 # --------------------------------------------------------------------------- #
-def test_ac27_change_admin_role(client, app, public_pem, base_data, admin_token):
+def test_ac26_change_admin_role(client, app, public_pem, base_data, admin_token):
     operator_id = int(base_data["operator_id"])
     resp = client.put(
         f"/api/admins/{operator_id}/role",
@@ -320,9 +320,9 @@ def test_ac28_enable_admin_idempotent(client, app, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-29 禁用：auth_version+1 / 旧 token 失效 / 不可禁自己 / 最后一个管理员
+# AC-27 禁用：auth_version+1 / 旧 token 失效 / 不可禁自己 / 最后一个管理员
 # --------------------------------------------------------------------------- #
-def test_ac29_disable_admin(client, app, public_pem, base_data, admin_token):
+def test_ac27_disable_admin(client, app, public_pem, base_data, admin_token):
     op_login, _ = support.full_login(client, public_pem, "operator", TEST_PASSWORD)
     op_token = op_login["accessToken"]
     operator_id = int(base_data["operator_id"])
@@ -449,9 +449,9 @@ def test_ac32_reset_totp(client, app, public_pem, base_data, admin_token):
 
 
 # --------------------------------------------------------------------------- #
-# AC-33 删除：成功 / 不可删自己 / 最后一个管理员 / 可重建同名 / 审计保留 actor
+# AC-29 删除：成功 / 不可删自己 / 最后一个管理员 / 可重建同名 / 审计保留 actor
 # --------------------------------------------------------------------------- #
-def test_ac33_delete_admin(client, app, public_pem, base_data, admin_token):
+def test_ac29_delete_admin(client, app, public_pem, base_data, admin_token):
     operator_id = int(base_data["operator_id"])
     resp = client.delete(f"/api/admins/{operator_id}", headers=_h(admin_token))
     assert resp.status_code == 200
@@ -535,3 +535,23 @@ def test_ac34_unauthorized_cases(client, app, public_pem, base_data, admin_token
     assert "operator" in detail and "操作员" in detail
     assert "GET" in detail and "/api/admins" in detail
     assert audits[-1].target_id == P_GET_ADMINS
+
+
+# --------------------------------------------------------------------------- #
+# AC-33 越权访问：403/1003「无权限」+ ACCESS_DENIED 审计（actor / 角色名 / method / path）
+# --------------------------------------------------------------------------- #
+def test_ac33_access_denied_audit(client, app, public_pem, base_data):
+    op_login, _ = support.full_login(client, public_pem, "operator", TEST_PASSWORD)
+    denied = client.get("/api/admins", headers=_h(op_login["accessToken"]))
+    assert denied.status_code == 403
+    assert denied.json()["code"] == 1003
+    assert denied.json()["message"] == "无权限"
+
+    audits = support.load_audits(app, "ACCESS_DENIED")
+    assert audits
+    row = audits[-1]
+    assert row.result == "FAIL"
+    assert row.actor_username == "operator"
+    assert "operator" in (row.detail or "") and "操作员" in (row.detail or "")
+    assert "GET" in (row.detail or "") and "/api/admins" in (row.detail or "")
+    assert row.target_id == P_GET_ADMINS

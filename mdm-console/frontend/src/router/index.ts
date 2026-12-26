@@ -1,5 +1,6 @@
 /**
- * 路由表 + 全局守卫（见 001 spec §9.2、dev standards §4.4）。
+ * 路由表 + 全局守卫（见 001 spec §9.2、012 spec AC-04/AC-05、dev standards §4.4）。
+ * 仅注册新路径；/admins、/roles 不再注册，由 catch-all 重定向至 / → /overview。
  * 守卫顺序：未登录 → /login?redirect=；有 token 未加载 user → fetchMe()；已登录访问 /login → /；meta.permission 不满足 → 提示并回 /overview。
  */
 import { ElMessage } from "element-plus"
@@ -25,7 +26,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: LOGIN_PATH,
     name: "login",
-    component: () => import("@/views/LoginView.vue"),
+    component: () => import("@/modules/auth/views/LoginView.vue"),
     meta: { public: true, title: "登录" },
   },
   {
@@ -36,20 +37,26 @@ const routes: RouteRecordRaw[] = [
       {
         path: "overview",
         name: "overview",
-        component: () => import("@/views/OverviewView.vue"),
+        component: () => import("@/modules/overview/views/OverviewView.vue"),
         meta: { title: "总览" },
       },
       {
-        path: "admins",
+        path: "system/admins",
         name: "admins",
-        component: () => import("@/views/AdminsView.vue"),
+        component: () => import("@/modules/system/views/AdminsView.vue"),
         meta: { title: "账号管理", permission: "GET /api/admins" },
       },
       {
-        path: "roles",
+        path: "system/roles",
         name: "roles",
-        component: () => import("@/views/RolesView.vue"),
+        component: () => import("@/modules/system/views/RolesView.vue"),
         meta: { title: "角色管理", permission: "GET /api/roles" },
+      },
+      {
+        path: "profile/security",
+        name: "profile-security",
+        component: () => import("@/modules/profile/views/ProfileSecurityView.vue"),
+        meta: { title: "账号安全" },
       },
     ],
   },

@@ -11,7 +11,7 @@
 2. **薄的地方薄、厚的地方厚**：路由只做参数绑定与响应封装；业务规则集中在 `services/`；跨 feature 复用的在 `core/`、`utils/`。
 3. **显式优于隐式**：禁止魔法数字/魔法字符串（权限键、动作名、状态枚举、错误码全部用常量或枚举）；默认值只在配置层出现一次。
 4. **安全默认**：安全相关逻辑（加密、鉴权、审计、脱敏）只能从统一入口调用，不允许各处手写。
-5. **不引入未声明依赖**：新增 Python / npm 依赖必须在 `plan.md` 写明用途，并同步 `README`（含许可证提示）。前端**禁止**引入第三方加密库（密码加密只用浏览器 Web Crypto，封装在 `utils/crypto.ts`）。
+5. **不引入未声明依赖**：新增 Python / npm 依赖必须在 `plan.md` 写明用途，并同步 `README`（含许可证提示）。前端**禁止**引入第三方加密库（密码加密只用浏览器 Web Crypto，封装在 `shared/crypto.ts`）。
 
 ---
 
@@ -21,31 +21,30 @@
 
 | 目录 | 职责 | 禁止 |
 |---|---|---|
-| `api/` | 路由：路径/方法/状态码、依赖注入（鉴权、权限校验、解密凭证）、调用 service、套统一响应 | 不写 SQL、不写业务规则（if 判断业务状态等）、不直接抛 HTTPException（用业务异常） |
-| `schemas/` | Pydantic 请求/响应模型；字段校验规则（长度、正则、范围） | 不查库、不做业务判定 |
-| `services/` | 业务规则、事务边界、调用模型与审计 | 不依赖 FastAPI 的 Request/Response（用显式参数） |
-| `models/` | SQLAlchemy 2.0 模型（`Mapped[]` / `mapped_column`）与关系 | 不放业务方法里的查询逻辑 |
-| `core/` | 配置（`config.py`）、安全原语（`security.py`：Argon2id、AES-GCM、RSA 信封、JWT、TOTP）、依赖（`deps.py`：当前用户、权限校验）、异常、统一响应、权限目录 | 不放具体业务 |
-| `db/` | engine、Session、Base | 不做迁移（迁移在 `alembic/`） |
+| `modules/<domain>/`（`auth` / `system` / `health`） | 按业务域聚合：`api.py` 或 `api/` 放路由（路径/方法/状态码、依赖注入、调用 service、套统一响应）；`schemas.py` 或 `schemas/` 放 Pydantic 请求/响应模型与字段校验；`service.py` / `services/` 放业务规则、事务边界、调用模型与审计；`password_policy.py` 等域内工具随域放置 | 路由不写 SQL、不写业务规则、不直接抛 HTTPException；schemas 不查库、不做业务判定；service 不依赖 FastAPI 的 Request/Response（用显式参数） |
+| `core/api_model.py` | `ApiModel` 基类（camelCase alias + `extra="forbid"` + strip） | 不放具体业务 |
+| `core/` | 配置（`config.py`）、安全原语（`crypto.py` / `security.py`：Argon2id、AES-GCM、RSA 信封、JWT、TOTP）、依赖（`deps.py`：当前用户、权限校验）、异常、统一响应、权限目录、时钟与常量 | 不放具体业务、不 import `modules/` |
+| `models/` | SQLAlchemy 2.0 模型（`Mapped[]` / `mapped_column`）与关系、枚举 | 不放业务方法里的查询逻辑 |
+| `db/` | engine、Session、迁移与种子 | 不做 schema 定义（模型在 `models/`） |
 | `audit.py` | 审计写入（独立 Session） | 不写业务；不抛异常阻断主流程 |
+| `main.py` | 应用工厂、lifespan、异常处理器、CORS、聚合注册 `modules/` 路由 | 不写业务规则 |
 | `tests/` | pytest；文件名与用例名带 AC 编号 | 不发真实网络请求、不依赖系统当前时间 |
 
-**依赖方向**：`api → services → models / core / db / audit`；`schemas` 被 `api` 与 `services` 共用；**禁止反向依赖**（`services` 不 import `api`；`core` 不 import `services`）。
+**依赖方向**：`modules/<domain>/api → modules/<domain>/service(s) → models / core / db / audit`；域内 schemas 被 api 与 service 共用；跨域复用走 `core/`、`db/`、`models/`、`audit.py`；**禁止反向依赖**（service 不 import api；`core/` 不 import `modules/`）。
 
 ### 2.2 前端（`frontend/src/`）
 
 | 目录 | 职责 |
 |---|---|
-| `api/` | 所有后端请求函数（每个模块一个文件：`auth.ts`、`admins.ts`、`roles.ts`）；只做「请求 → 解包返回类型」，不写页面状态 |
-| `types/` | 与后端契约对应的 TS 类型（`UserInfo`、`RoleItem`、`AdminItem`、`PasswordPurpose` 等） |
-| `utils/` | 纯函数工具：`crypto.ts`（加密信封唯一入口）、`format.ts`（时间等） |
+| `modules/<domain>/`（`auth` / `overview` / `system` / `profile`） | 按业务域聚合：`api/` 放该域请求函数（只做「请求 → 解包返回类型」，不写页面状态）；`views/` 放页面级组件；`components/`、`composables/` 放域内复用组件与组合式函数 |
+| `shared/` | 跨模块共享：`http.ts`（axios 实例与拦截器）、`crypto.ts`（加密信封唯一入口）、`format.ts`、`validators.ts`、`types/index.ts`（与后端契约对应的 TS 类型） |
 | `stores/` | Pinia 状态（`auth.ts` 只放 `token`、`user`、`permissions`） |
-| `router/` | 路由表与 `beforeEach` 守卫（登录 + `meta.permission`） |
-| `layouts/` | `AppLayout.vue` 等骨架 |
-| `views/` | 页面级组件：`LoginView.vue`、`OverviewView.vue`、`AdminsView.vue`、`RolesView.vue` |
-| `components/` | 可复用弹窗/表单（如 `ChangePasswordDialog.vue`、`PermissionTree.vue`） |
+| `router/` | `menus.ts`（分组菜单配置）与 `index.ts`（路由表 + `beforeEach` 守卫） |
+| `layouts/` | `AppLayout.vue` 等骨架（按 `menus.ts` 渲染分组菜单，不硬编码菜单数组） |
+| `components/` | 仅跨模块通用组件（本轮无，保留占位说明） |
+| `assets/styles/` | 全局样式 |
 
-**规则**：组件里不直接 `axios`（走 `api/`）；不直接调 `crypto.subtle`（走 `utils/crypto.ts`）；不把 token 之外的任何凭证/密码/密文写进 `localStorage`/`sessionStorage`。
+**规则**：组件里不直接 `axios`（走 `modules/<domain>/api/`）；不直接调 `crypto.subtle`（走 `shared/crypto.ts`）；菜单由 `router/menus.ts` 配置驱动；不把 token 之外的任何凭证/密码/密文写进 `localStorage`/`sessionStorage`。
 
 ---
 
@@ -62,7 +61,9 @@
 
 | 对象 | 规则 | 例 |
 |---|---|---|
-| 模块 | 小写、简短 | `auth.py`、`password_cipher.py` |
+| 业务域目录 | `app/modules/<domain>/`，按业务域分包（目录约定见 §2.1） | `app/modules/auth/`、`app/modules/system/`、`app/modules/health/` |
+| 域内模块 | 小写、简短；入口 `api.py`、`schemas.py`、`service.py`，多文件时用 `api/`、`schemas/`、`services/` 子目录 | `app/modules/auth/api.py`、`app/modules/system/services/admin_service.py` |
+| 模块 | 小写、简短 | `auth.py`、`password_policy.py` |
 | 函数/变量 | `snake_case` 动词短语 | `verify_password`、`decrypt_envelope` |
 | 类 | `PascalCase` | `RoleService`、`LoginRequest` |
 | 常量 | `UPPER_SNAKE` | `PERMISSION_CATALOG`、`ERR_CREDENTIAL_INVALID = 1007` |
@@ -150,9 +151,10 @@ class ApiModel(BaseModel):
 
 ### 4.2 命名与目录
 
+- **目录约定（业务域分包，详见 §2.2）**：域内代码放 `src/modules/<domain>/`（`auth`、`overview`、`system`、`profile`），域内自有 `api/`、`views/`、`components/`、`composables/`；跨模块共享放 `src/shared/`（`http.ts`、`crypto.ts`、`format.ts`、`validators.ts`、`types/index.ts`）；`src/components/` 仅保留跨模块通用组件；分组菜单配置放 `src/router/menus.ts`。
 - 视图 `XxxView.vue`、布局 `XxxLayout.vue`、组件 `XxxDialog.vue` / `XxxPanel.vue` / `XxxTree.vue`（PascalCase 文件名）。
-- 组合式函数 `useXxx.ts`；store `useXxxStore`（`defineStore("xxx", () => {...})` setup 风格）；API 函数 `getXxx / createXxx / updateXxx / deleteXxx`。
-- 类型集中在 `src/types/`，与后端 camelCase 一致（`AdminItem`、`RoleItem`、`MeResponse`、`PasswordPurpose`）。
+- 组合式函数 `useXxx.ts`；store `useXxxStore`（`defineStore("xxx", () => {...})` setup 风格）；API 函数 `getXxx / createXxx / updateXxx / deleteXxx`，集中在 `src/modules/<domain>/api/`。
+- 类型集中在 `src/shared/types/`，与后端 camelCase 一致（`AdminItem`、`RoleItem`、`MeResponse`、`PasswordPurpose`）。
 
 ### 4.3 Vue 组件约定
 
@@ -166,13 +168,13 @@ class ApiModel(BaseModel):
 ### 4.4 状态与请求
 
 - `stores/auth.ts`：`token`（persist localStorage）、`user`、`permissions`；`fetchMe()` 每次启动/刷新后重新拉（权限可能已被改）；`logout()` 同时清 store 与 localStorage。
-- `api/http.ts`：请求拦截加 `Authorization: Bearer`；响应拦截解包 `{code,message,data}`，`code !== 0` 时 `reject(new ApiError(code, message))`；401 清登录态跳 `/login`（登录接口自身请求除外）；**不吞错误**（每个调用点 catch 后必须提示或有意忽略并注释）。
-- `code=1007`：由 `utils/crypto.ts` 的 `withCredentialRetry` 统一处理（重取公钥并重试一次；重试仍失败则提示「安全凭证已过期，请重试」），不在业务页面里散写。
+- `shared/http.ts`：请求拦截加 `Authorization: Bearer`；响应拦截解包 `{code,message,data}`，`code !== 0` 时 `reject(new ApiError(code, message))`；401 清登录态跳 `/login`（登录接口自身请求除外）；**不吞错误**（每个调用点 catch 后必须提示或有意忽略并注释）。
+- `code=1007`：由 `shared/crypto.ts` 的 `withCredentialRetry` 统一处理（重取公钥并重试一次；重试仍失败则提示「安全凭证已过期，请重试」），不在业务页面里散写。
 - 路由 `beforeEach`：无 token → `/login?redirect=`；有 token 未加载 user → `fetchMe()`；`meta.permission` 不满足 → `/overview` + 提示「无权限」；已登录访问 `/login` → `/`。
 
 ### 4.5 加密与敏感数据（前端红线）
 
-1. **唯一入口** `utils/crypto.ts`：`getPublicKey(forceRefresh?)`、`encryptCredential(purpose, password)`、`withCredentialRetry(fn)`；任何页面不得直接 `crypto.subtle` 或手拼信封 JSON。
+1. **唯一入口** `shared/crypto.ts`：`getPublicKey(forceRefresh?)`、`encryptCredential(purpose, password)`、`withCredentialRetry(fn)`；任何页面不得直接 `crypto.subtle` 或手拼信封 JSON。
 2. 提交密码的请求体**只能有** `credential` / `passwordCipher` / `newPasswordCipher` / `currentPasswordCipher`；禁止出现 `password` 等明文键（后端还会 422 兜底）。
 3. 密码只在表单组件的本地 `ref` 中存在，提交成功后立即清空；不写入 store、不写入 storage、不进 `console.log`、不进 URL。
 4. 收到 1007 或公钥轮换：丢弃公钥缓存重取；非安全上下文（`!window.isSecureContext || !crypto.subtle`）时直接报错，**不降级发明文**。

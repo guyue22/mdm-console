@@ -5,9 +5,9 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { getMe, login as loginApi, verifyMfa as verifyMfaApi } from "@/api/auth"
-import { TOKEN_STORAGE_KEY } from "@/api/http"
-import type { LoginResponse, MeResponse, MfaVerifyResponse, UserInfo } from "@/types"
+import { getMe, login as loginApi, verifyMfa as verifyMfaApi } from "@/modules/auth/api"
+import { TOKEN_STORAGE_KEY } from "@/shared/http"
+import type { LoginResponse, MeResponse, MfaVerifyResponse, UserInfo } from "@/shared/types"
 
 export const useAuthStore = defineStore("auth", () => {
   const token = ref<string | null>(localStorage.getItem(TOKEN_STORAGE_KEY))

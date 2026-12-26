@@ -1,9 +1,10 @@
-"""AC-08、AC-11、AC-13~AC-17：mfa/verify 的 TOTP 校验、一次性与作用域。"""
+"""AC-08、AC-11~AC-17：mfa/verify 的 TOTP 校验、一次性与作用域。"""
 
 from __future__ import annotations
 
 import time
 
+from app.core.exceptions import MSG_UNAUTHENTICATED
 from app.core.security import SCOPE_MFA_VERIFY, create_mfa_token
 from tests import support
 from tests.conftest import TEST_PASSWORD
@@ -72,6 +73,32 @@ def test_ac11_mfa_setup_binds_totp(client, app, public_pem, base_data, frozen_cl
     assert len(enrolled) == 1
     assert enrolled[0].actor_username == "operator"
     assert f"step={step}" in (enrolled[0].detail or "")
+
+
+# --------------------------------------------------------------------------- #
+# AC-12 TOTP_SETUP 错误码 → 401/1002「验证码错误或已过期」+ AUTH_TOTP_FAILED 审计
+# P2-4 口径：code 非 6 位数字归请求校验 → 422/1001，不按验证码错误处理
+# --------------------------------------------------------------------------- #
+def test_ac12_mfa_setup_wrong_code(client, app, public_pem, base_data, frozen_clock):
+    start = _start(client, public_pem, "operator", TEST_PASSWORD)
+    good = support.totp_code(start["secret"])
+    wrong = "000000" if good != "000000" else "111111"
+
+    resp = support.post_mfa(client, start["mfaToken"], wrong)
+    assert resp.status_code == 401
+    assert resp.json()["code"] == 1002
+    assert resp.json()["message"] == TOTP_FAILED_MSG
+    assert support.get_admin(app, int(base_data["operator_id"])).totp_bound_at is None
+    audits = support.load_audits(app, "AUTH_TOTP_FAILED")
+    assert len(audits) == 1 and audits[0].result == "FAIL"
+
+    # P2-4 锁定口径：非 6 位数字属请求校验（422/1001），不是验证码错误（401/1002）
+    bad_format = client.post(
+        "/api/auth/mfa/verify", json={"mfaToken": start["mfaToken"], "code": "12345"}
+    )
+    assert bad_format.status_code == 422
+    assert bad_format.json()["code"] == 1001
+    assert bad_format.json()["message"] == "参数校验失败"
 
 
 # --------------------------------------------------------------------------- #
@@ -170,6 +197,7 @@ def test_ac17_scope_separation(client, app, public_pem, base_data, admin_token, 
     me = client.get("/api/auth/me", headers=support.auth_header(start["mfaToken"]))
     assert me.status_code == 401
     assert me.json()["code"] == 1002
+    assert me.json()["message"] == MSG_UNAUTHENTICATED
 
     settings = app.state.settings
     wrong_scope = create_mfa_token(
